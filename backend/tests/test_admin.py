@@ -32,31 +32,33 @@ def test_admin_sees_team_overview() -> None:
     assert r.status_code == 200, r.text
     data = r.json()["data"]
 
-    # Headcount and departments (three seeded employees across three departments).
-    assert data["headcount"] == 3
-    assert set(data["by_department"]) == {"Engineering", "Finance", "People"}
+    # Headcount and departments (five seeded employees across three departments).
+    assert data["headcount"] == 5
+    assert data["by_department"] == {"Engineering": 2, "People": 2, "Finance": 1}
 
-    # Leave totals: 12+12+12 entitlement, 5+2+0 used → 29 remaining, one pending request (Maya).
+    # Leave totals: 5×12 entitlement = 60; used 5+2+0+8+4 = 19 → 41 remaining; one pending (Maya).
     assert data["leave"] == {
-        "entitlement_days": 36,
-        "used_days": 7,
-        "remaining_days": 29,
+        "entitlement_days": 60,
+        "used_days": 19,
+        "remaining_days": 41,
         "pending_requests": 1,
     }
 
     # Attendance and claims grouped by status (hand-worked from seed).
     assert data["attendance"] == {"present": 3, "late": 1}
-    assert data["claims_count"] == {"paid": 1, "approved": 1, "submitted": 1}
+    assert data["claims_count"] == {"paid": 3, "approved": 2, "submitted": 2}
 
     # Roster: one row per employee, sorted by name, with derived remaining leave.
     roster = data["roster"]
     assert [row["full_name"] for row in roster] == [
         "Adi Santoso",
+        "Budi Wijaya",
         "Maya Putri",
         "Rina Hartono",
+        "Sari Lestari",
     ]
     maya_row = next(row for row in roster if row["full_name"] == "Maya Putri")
-    assert maya_row["remaining_days"] == 7  # 12 − 5, derived not stored
+    assert maya_row["remaining_days"] == 7  # 12 − 5, derived not stored (Maya unchanged)
 
 
 @requires_db
