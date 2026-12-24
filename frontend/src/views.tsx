@@ -6,8 +6,11 @@ import {
   api,
   type AttendanceSummary,
   type ClaimsSummary,
+  type EmployeeDetail,
   type LeaveSummary,
   type MetricsData,
+  type MonthlyTrends,
+  type RosterRow,
   type TeamOverview,
 } from "./api";
 import { Icon } from "./Icon";
@@ -304,25 +307,211 @@ const fmtDate = (iso: string): string =>
 const dateRange = (start: string, end: string): string =>
   start === end ? fmtDate(start) : `${fmtDate(start)} – ${fmtDate(end)}`;
 
-// HR-admin only (role-gated in App.tsx; the backend 403 is the real gate). Whole-company
-// aggregates from GET /api/v1/admin/team — no raw per-employee leave/claim rows.
-export function TeamView() {
-  const [t, setT] = useState<TeamOverview | null>(null);
+// Build a CSV string from a header row and data rows, quoting every field so commas and quotes
+// in values are safe. Client-side only — exports the aggregates already loaded, no new request.
+const toCsv = (header: string[], rows: (string | number)[][]): string => {
+  const esc = (v: string | number): string => `"${String(v).replace(/"/g, '""')}"`;
+  return [header, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+};
+
+// Trigger a browser download of `text` as `filename`, via a transient object URL.
+const download = (filename: string, text: string): void => {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A lightweight 12-column bar chart, pure CSS/divs (no chart dependency). Each bar's height is a
+// percentage of the series max; a zero series renders flat. `fmt` labels the hovered value.
+function TrendChart({
+  title,
+  values,
+  fmt,
+}: {
+  title: string;
+  values: number[];
+  fmt: (n: number) => string;
+}) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className="trend">
+      <div className="trend-title">{title}</div>
+      <div className="bars" role="img" aria-label={title}>
+        {values.map((v, i) => (
+          <div className="bar-col" key={MONTHS[i]}>
+            <div
+              className="bar"
+              style={{ height: `${(v / max) * 100}%` }}
+              title={`${MONTHS[i]}: ${fmt(v)}`}
+            />
+            <div className="bar-x">{MONTHS[i]}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// The inline drill-down panel: one employee's own leave/attendance/claims (GET /admin/employee/
+// {id}). Shown when a roster row is clicked; the numbers match the employee's own self-service view.
+// Mounted with key={id} by the parent, so each selection remounts it with fresh state — no need
+// to reset inside the effect (avoids a synchronous setState-in-effect).
+function EmployeePanel({ id, onClose }: { id: number; onClose: () => void }) {
+  const [d, setD] = useState<EmployeeDetail | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     api
-      .team()
+      .employeeDetail(id)
+      .then((r) => setD(r.data))
+      .catch(() => setFailed(true));
+  }, [id]);
+
+  return (
+    <div className="drilldown">
+      <div className="drilldown-head">
+        <h3>{d ? d.full_name : "Employee"}</h3>
+        <button className="fbtn" type="button" onClick={onClose}>
+          <Icon name="menu" size={14} /> Close
+        </button>
+      </div>
+      {failed ? (
+        <p className="lead">Could not load this employee.</p>
+      ) : !d ? (
+        <p className="lead">Loading…</p>
+      ) : (
+        <>
+          <p className="lead">
+            {d.department} · {d.role}
+          </p>
+          <div className="cards">
+            <div className="card">
+              <div className="k">
+                <Icon name="leave" size={14} /> Leave remaining
+              </div>
+              <div className="v">
+                {d.leave.remaining_days} <small>of {d.leave.entitlement_days}</small>
+              </div>
+            </div>
+            <div className="card">
+              <div className="k">Leave used</div>
+              <div className="v">
+                {d.leave.used_days} <small>days</small>
+              </div>
+            </div>
+            <div className="card">
+              <div className="k">Claims</div>
+              <div className="v">{d.claims.claims.length}</div>
+            </div>
+          </div>
+          {d.leave.records.length > 0 && (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Leave type</th>
+                  <th>Dates</th>
+                  <th>Days</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.leave.records.map((r, i) => (
+                  <tr key={i}>
+                    <td>{r.leave_type}</td>
+                    <td>{dateRange(r.start_date, r.end_date)}</td>
+                    <td>{r.days}</td>
+                    <td>
+                      <span className={pill(r.status)}>{r.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// HR-admin only (role-gated in App.tsx; the backend 403 is the real gate). Whole-company
+// aggregates from GET /api/v1/admin/team — no raw per-employee leave/claim rows. A department
+// filter narrows every aggregate; clicking a roster row drills down to one employee; the trend
+// chart and CSV export read the data already loaded.
+export function TeamView() {
+  const [t, setT] = useState<TeamOverview | null>(null);
+  const [trends, setTrends] = useState<MonthlyTrends | null>(null);
+  const [dept, setDept] = useState<string>("");
+  const [selected, setSelected] = useState<RosterRow | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    api
+      .team(dept || undefined)
       .then((r) => setT(r.data))
       .catch(() => setFailed(true));
+  }, [dept]);
+
+  // Trends are whole-company (not re-fetched per department filter) — loaded once.
+  useEffect(() => {
+    api
+      .trends()
+      .then((r) => setTrends(r.data))
+      .catch(() => setTrends(null));
   }, []);
 
   if (failed) return <p className="lead">Could not load the team dashboard.</p>;
   if (!t) return <p className="lead">Loading…</p>;
 
+  // Department options come from the unfiltered by_department rollup, so the dropdown is stable
+  // even while a filter is active (an active filter collapses by_department to one key).
+  const exportRoster = () =>
+    download(
+      `team-roster${dept ? `-${dept}` : ""}.csv`,
+      toCsv(
+        ["Name", "Department", "Role", "Entitlement", "Used", "Remaining"],
+        t.roster.map((r) => [
+          r.full_name,
+          r.department,
+          r.role,
+          r.entitlement_days,
+          r.used_days,
+          r.remaining_days,
+        ]),
+      ),
+    );
+
   return (
     <div className="page">
       <h2>Team overview</h2>
       <p className="lead">Whole-company aggregates for HR. Read-only — no individual records.</p>
+
+      <div className="toolbar">
+        <label className="filter">
+          Department
+          <select
+            value={dept}
+            onChange={(e) => {
+              setDept(e.target.value);
+              setSelected(null); // a drill-down may not be in the newly filtered roster
+            }}
+          >
+            <option value="">All</option>
+            {DEPARTMENTS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="fbtn" type="button" onClick={exportRoster}>
+          <Icon name="claim" size={14} /> Export CSV
+        </button>
+      </div>
 
       <div className="cards">
         <div className="card">
@@ -349,6 +538,20 @@ export function TeamView() {
         </div>
       </div>
 
+      {trends && (
+        <>
+          <h3>Monthly trends (2026)</h3>
+          <div className="trends">
+            <TrendChart
+              title="Leave days taken"
+              values={trends.leave_days}
+              fmt={(n) => `${n} days`}
+            />
+            <TrendChart title="Claim amount" values={trends.claim_amount} fmt={rupiah} />
+          </div>
+        </>
+      )}
+
       <h3>By department</h3>
       <table className="data">
         <thead>
@@ -358,9 +561,9 @@ export function TeamView() {
           </tr>
         </thead>
         <tbody>
-          {Object.entries(t.by_department).map(([dept, n]) => (
-            <tr key={dept}>
-              <td>{dept}</td>
+          {Object.entries(t.by_department).map(([d, n]) => (
+            <tr key={d}>
+              <td>{d}</td>
               <td>{n}</td>
             </tr>
           ))}
@@ -410,6 +613,7 @@ export function TeamView() {
       </table>
 
       <h3>Roster</h3>
+      <p className="lead">Select an employee to see their own records.</p>
       <table className="data">
         <thead>
           <tr>
@@ -421,7 +625,11 @@ export function TeamView() {
         </thead>
         <tbody>
           {t.roster.map((row) => (
-            <tr key={row.full_name}>
+            <tr
+              key={row.employee_id}
+              className={`rowlink${selected?.employee_id === row.employee_id ? " selected" : ""}`}
+              onClick={() => setSelected(row)}
+            >
               <td>{row.full_name}</td>
               <td>{row.department}</td>
               <td>{row.role}</td>
@@ -432,6 +640,18 @@ export function TeamView() {
           ))}
         </tbody>
       </table>
+
+      {selected && (
+        <EmployeePanel
+          key={selected.employee_id}
+          id={selected.employee_id}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }
+
+// Fixed department set for the filter dropdown (matches the seed). Kept here rather than derived
+// from a filtered response so the options don't collapse when a filter is active.
+const DEPARTMENTS = ["Engineering", "People", "Finance"];
