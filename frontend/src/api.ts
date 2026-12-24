@@ -124,6 +124,15 @@ export interface MonthlyTrends {
   claim_amount: number[];
 }
 
+// Handbook-coverage gaps from query metadata only (no stored question text). An abstained
+// POLICY/BOTH query is one the handbook couldn't answer.
+export interface HandbookGaps {
+  policy_total: number;
+  policy_abstained: number;
+  abstain_rate: number;
+  by_route: Record<string, { total: number; abstained: number }>;
+}
+
 // The signed-in employee's own records (GET /api/v1/me/*). Read-only, scoped to themselves.
 export interface LeaveRecordRow {
   leave_type: string;
@@ -259,6 +268,7 @@ export const api = {
   employeeDetail: (id: number) =>
     get<{ success: boolean; data: EmployeeDetail }>(`/api/v1/admin/employee/${id}`),
   trends: () => get<{ success: boolean; data: MonthlyTrends }>("/api/v1/admin/trends"),
+  gaps: () => get<{ success: boolean; data: HandbookGaps }>("/api/v1/admin/gaps"),
   myLeave: () => get<{ success: boolean; data: LeaveSummary }>("/api/v1/me/leave"),
   myAttendance: () =>
     get<{ success: boolean; data: AttendanceSummary }>("/api/v1/me/attendance"),

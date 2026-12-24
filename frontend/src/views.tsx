@@ -7,6 +7,7 @@ import {
   type AttendanceSummary,
   type ClaimsSummary,
   type EmployeeDetail,
+  type HandbookGaps,
   type LeaveSummary,
   type MetricsData,
   type MonthlyTrends,
@@ -445,6 +446,7 @@ function EmployeePanel({ id, onClose }: { id: number; onClose: () => void }) {
 export function TeamView() {
   const [t, setT] = useState<TeamOverview | null>(null);
   const [trends, setTrends] = useState<MonthlyTrends | null>(null);
+  const [gaps, setGaps] = useState<HandbookGaps | null>(null);
   const [dept, setDept] = useState<string>("");
   const [selected, setSelected] = useState<RosterRow | null>(null);
   const [failed, setFailed] = useState(false);
@@ -456,12 +458,16 @@ export function TeamView() {
       .catch(() => setFailed(true));
   }, [dept]);
 
-  // Trends are whole-company (not re-fetched per department filter) — loaded once.
+  // Trends and handbook gaps are whole-company (not re-fetched per department filter) — loaded once.
   useEffect(() => {
     api
       .trends()
       .then((r) => setTrends(r.data))
       .catch(() => setTrends(null));
+    api
+      .gaps()
+      .then((r) => setGaps(r.data))
+      .catch(() => setGaps(null));
   }, []);
 
   if (failed) return <p className="lead">Could not load the team dashboard.</p>;
@@ -549,6 +555,49 @@ export function TeamView() {
             />
             <TrendChart title="Claim amount" values={trends.claim_amount} fmt={rupiah} />
           </div>
+        </>
+      )}
+
+      {gaps && gaps.policy_total > 0 && (
+        <>
+          <h3>Handbook gaps</h3>
+          <p className="lead">
+            Policy questions the assistant couldn't answer from the handbook — where to improve it.
+            From query metadata only; no questions are stored.
+          </p>
+          <div className="cards">
+            <div className="card">
+              <div className="k">Policy abstain rate</div>
+              <div className="v">
+                {(gaps.abstain_rate * 100).toFixed(0)}
+                <small>%</small>
+              </div>
+            </div>
+            <div className="card">
+              <div className="k">Abstained</div>
+              <div className="v">
+                {gaps.policy_abstained} <small>of {gaps.policy_total}</small>
+              </div>
+            </div>
+          </div>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Queries</th>
+                <th>Abstained</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(gaps.by_route).map(([route, v]) => (
+                <tr key={route}>
+                  <td>{route}</td>
+                  <td>{v.total}</td>
+                  <td>{v.abstained}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
 
