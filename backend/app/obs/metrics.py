@@ -31,6 +31,19 @@ class MetricsSummary:
     p95_ttft_ms: int  # p95 time-to-first-token over streamed answers (0 if none yet)
 
 
+@dataclass
+class HandbookGaps:
+    """Where the handbook is thin, from metadata ONLY (no question text is stored anywhere but
+    feedback). A POLICY query that abstained means retrieval/grounding couldn't answer it from the
+    handbook — a coverage gap. We report the POLICY abstain count and rate, plus the per-route
+    totals so the rate has context. BOTH is included because its policy half can also abstain."""
+
+    policy_total: int  # POLICY + BOTH queries (the routes that read the handbook)
+    policy_abstained: int
+    abstain_rate: float  # policy_abstained / policy_total (0.0 when none yet)
+    by_route: dict[str, dict[str, int]]  # route -> {"total", "abstained"}
+
+
 def record(
     db: Session,
     route: str,
@@ -106,4 +119,36 @@ def summary(db: Session) -> MetricsSummary:
         failure_rate=round(failures / total, 4),
         by_route=by_route,
         p95_ttft_ms=int(p95_ttft or 0),
+    )
+
+
+# The handbook-reading routes. A DATA/CLARIFY abstain is not a handbook gap, so they are excluded.
+_HANDBOOK_ROUTES = ("POLICY", "BOTH")
+
+
+def handbook_gaps(db: Session) -> HandbookGaps:
+    """Coverage gaps inferred from QueryMetric metadata only. An abstained POLICY/BOTH query is
+    one the handbook couldn't answer — a signal of where to improve it, with no stored text."""
+    rows = db.execute(
+        select(
+            QueryMetric.route,
+            func.count(QueryMetric.id),
+            func.count(QueryMetric.id).filter(QueryMetric.outcome == "abstained"),
+        )
+        .where(QueryMetric.route.in_(_HANDBOOK_ROUTES))
+        .group_by(QueryMetric.route)
+    ).all()
+
+    by_route = {r: {"total": 0, "abstained": 0} for r in _HANDBOOK_ROUTES}
+    for route, total, abstained in rows:
+        by_route[route] = {"total": int(total), "abstained": int(abstained)}
+
+    policy_total = sum(v["total"] for v in by_route.values())
+    policy_abstained = sum(v["abstained"] for v in by_route.values())
+    rate = round(policy_abstained / policy_total, 4) if policy_total else 0.0
+    return HandbookGaps(
+        policy_total=policy_total,
+        policy_abstained=policy_abstained,
+        abstain_rate=rate,
+        by_route=by_route,
     )
