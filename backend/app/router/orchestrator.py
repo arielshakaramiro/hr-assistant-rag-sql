@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.reason_codes import Confidence, Outcome, Route
+from app.me.service import leave_summary
 from app.rag.answerer import answer_policy_question, stream_policy_answer
 from app.router.classifier import classify
 from app.router.contextualizer import contextualize
@@ -23,6 +24,28 @@ CLARIFY_MESSAGE = (
     "I'm not sure what you're asking. Could you rephrase? I can answer questions about "
     "company policy or about your own leave, attendance, and claims."
 )
+
+# B1 (explained balances): on a BOTH question about the annual-leave balance, replace the terse
+# SQL answer with a sentence that shows the derivation (remaining = entitlement − used), so the
+# handbook rule and the employee's own numbers read as one explanation. Deterministic: computed
+# from the self-service leave summary (the same scoped read as the My leave view), no extra LLM
+# call and no new data surface. Matched narrowly so other BOTH questions (sick days, remote days)
+# keep the plain merge.
+_BALANCE_TERMS = ("balance", "remaining", "left", "how many", "days do i have")
+
+
+def _is_annual_balance_question(question: str) -> bool:
+    q = question.lower()
+    return "annual" in q and "leave" in q and any(t in q for t in _BALANCE_TERMS)
+
+
+def _explain_balance(db: Session, employee_id: int) -> str:
+    s = leave_summary(db, employee_id)
+    return (
+        f"You have {s.remaining_days} of {s.entitlement_days} annual leave days remaining "
+        f"for 2026 — the policy grants {s.entitlement_days} days a year and you have used "
+        f"{s.used_days}."
+    )
 
 
 @dataclass
@@ -90,7 +113,11 @@ def answer(
 
     # BOTH: run each path and merge.
     p_ans, p_src, p_conf, _ = _policy_part(db, question)
-    d_ans, d_src, d_conf, _ = _data_part(employee_id, question)
+    d_ans, d_src, d_conf, d_outcome = _data_part(employee_id, question)
+    # B1: explain the annual-leave balance instead of the terse row answer, when the data path
+    # succeeded (a blocked/empty read keeps its own message).
+    if d_outcome is Outcome.SUCCESS and _is_annual_balance_question(question):
+        d_ans = _explain_balance(db, employee_id)
     merged = f"{d_ans}\n\n{p_ans}"
     sources = {**p_src, **d_src}
     conf = Confidence.LOW if Confidence.LOW in (p_conf, d_conf) else Confidence.HIGH
@@ -160,7 +187,9 @@ def answer_stream(
         )
 
     # BOTH: the data part is deterministic (emit whole, first), then stream the policy part.
-    d_ans, d_src, _, _ = _data_part(employee_id, question)
+    d_ans, d_src, _, d_outcome = _data_part(employee_id, question)
+    if d_outcome is Outcome.SUCCESS and _is_annual_balance_question(question):
+        d_ans = _explain_balance(db, employee_id)  # B1: explained balance (see answer())
     ps = stream_policy_answer(db, question)
     sources = {**{"citations": [asdict(c) for c in ps.citations]}, **d_src}
     conf = Confidence.LOW if ps.confidence is Confidence.LOW else Confidence.HIGH
