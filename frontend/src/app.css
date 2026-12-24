@@ -144,6 +144,29 @@ table.data tr:last-child td { border-bottom: none; }
 .pill.ok { background: var(--accent-soft); color: var(--accent); }
 .pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
 
+/* admin team dashboard: filter toolbar, trend bars, clickable roster, drill-down panel */
+.toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.filter { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.filter select { font: inherit; font-weight: 500; color: var(--text); padding: 8px 12px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.filter select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.trend { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-md); padding: 14px 16px; box-shadow: var(--shadow); }
+.trend-title { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
+.bar { width: 100%; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0;
+  transition: height 0.4s var(--ease), filter 0.2s; }
+.bar-col:hover .bar { filter: brightness(1.15); }
+.bar-x { font-size: 10px; color: var(--text-muted); }
+table.data tr.rowlink { cursor: pointer; transition: background 0.18s var(--ease); }
+table.data tr.rowlink:hover { background: var(--surface-2); }
+table.data tr.rowlink.selected { background: var(--accent-soft); }
+.drilldown { margin-top: 18px; background: var(--surface); border: 1px solid var(--accent-weak);
+  border-radius: var(--r-md); padding: 16px 18px; box-shadow: var(--shadow); animation: viewin 0.3s var(--ease) both; }
+.drilldown-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.drilldown-head h3 { font-family: var(--display); font-size: 16px; margin: 0; }
+
 /* drawer */
 .drawer { position: fixed; top: 0; right: 0; height: 100vh; width: 380px; max-width: 92vw;
   background: var(--surface); border-left: 1px solid var(--divider); box-shadow: -8px 0 30px rgba(0, 0, 0, 0.2);

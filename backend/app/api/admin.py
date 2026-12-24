@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.admin.service import team_overview
+from app.admin.service import employee_detail, monthly_trends, team_overview
 from app.api.deps import get_db, require_hr_admin
+from app.core.reason_codes import ErrorCode
 from app.db.models import Employee
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -20,8 +21,33 @@ router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
 @router.get("/team")
 def team(
+    department: str | None = None,
     _: Employee = Depends(require_hr_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    overview = team_overview(db)
+    # `department` optionally narrows every aggregate; absent means whole-company.
+    overview = team_overview(db, department=department)
     return {"success": True, "data": asdict(overview)}
+
+
+@router.get("/employee/{employee_id}")
+def employee(
+    employee_id: int,
+    _: Employee = Depends(require_hr_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    detail = employee_detail(db, employee_id)
+    if detail is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": ErrorCode.NOT_FOUND.value, "message": "Employee not found."},
+        )
+    return {"success": True, "data": asdict(detail)}
+
+
+@router.get("/trends")
+def trends(
+    _: Employee = Depends(require_hr_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    return {"success": True, "data": asdict(monthly_trends(db))}

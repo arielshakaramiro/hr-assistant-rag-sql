@@ -83,6 +83,7 @@ export interface MetricsData {
 
 // One roster entry on the HR-admin team dashboard (whole-company, aggregate — no raw rows).
 export interface RosterRow {
+  employee_id: number;
   full_name: string;
   department: string;
   role: string;
@@ -104,6 +105,23 @@ export interface TeamOverview {
   claims_count: Record<string, number>;
   claims_amount: Record<string, number>;
   roster: RosterRow[];
+}
+
+// One employee's drill-down on the HR-admin dashboard (reuses the self-service summaries).
+export interface EmployeeDetail {
+  employee_id: number;
+  full_name: string;
+  department: string;
+  role: string;
+  leave: LeaveSummary;
+  attendance: AttendanceSummary;
+  claims: ClaimsSummary;
+}
+
+// Twelve-month company trend (Jan..Dec) for the dashboard chart; months with no activity are 0.
+export interface MonthlyTrends {
+  leave_days: number[];
+  claim_amount: number[];
 }
 
 // The signed-in employee's own records (GET /api/v1/me/*). Read-only, scoped to themselves.
@@ -234,7 +252,13 @@ export const api = {
   feedback: (question: string, answer: string, route: string, rating: "up" | "down") =>
     post<{ success: boolean }>("/api/v1/feedback", { question, answer, route, rating }),
   metrics: () => get<{ success: boolean; data: MetricsData }>("/api/v1/metrics"),
-  team: () => get<{ success: boolean; data: TeamOverview }>("/api/v1/admin/team"),
+  team: (department?: string) =>
+    get<{ success: boolean; data: TeamOverview }>(
+      "/api/v1/admin/team" + (department ? `?department=${encodeURIComponent(department)}` : ""),
+    ),
+  employeeDetail: (id: number) =>
+    get<{ success: boolean; data: EmployeeDetail }>(`/api/v1/admin/employee/${id}`),
+  trends: () => get<{ success: boolean; data: MonthlyTrends }>("/api/v1/admin/trends"),
   myLeave: () => get<{ success: boolean; data: LeaveSummary }>("/api/v1/me/leave"),
   myAttendance: () =>
     get<{ success: boolean; data: AttendanceSummary }>("/api/v1/me/attendance"),

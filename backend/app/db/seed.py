@@ -6,7 +6,7 @@ deterministic demo passwords, and ingests every file under data/policy into chun
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import select, text
@@ -27,8 +27,9 @@ from app.rag.embedder import embed
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "data" / "policy"
 
-# Two distinct employees (isolation tests rely on them) plus one HR admin for the team
-# dashboard. Demo passwords go in the README. Each row carries an explicit role.
+# Maya + Adi (isolation pair, frozen golden numbers) and Rina (HR admin). Budi + Sari are two
+# extra employees whose records spread across 2026 so the team trend charts have data. Demo
+# passwords go in the README. Each row carries an explicit role.
 EMPLOYEES = [
     {
         "email": "maya@example.com",
@@ -51,6 +52,20 @@ EMPLOYEES = [
         "dept": "People",
         "role": "hr_admin",
     },
+    {
+        "email": "budi@example.com",
+        "pw": "demo-budi",
+        "name": "Budi Wijaya",
+        "dept": "Engineering",
+        "role": "employee",
+    },
+    {
+        "email": "sari@example.com",
+        "pw": "demo-sari",
+        "name": "Sari Lestari",
+        "dept": "People",
+        "role": "employee",
+    },
 ]
 
 
@@ -72,14 +87,16 @@ def _seed_employees(db: object) -> list[Employee]:
 
 def _seed_records(db: object, emps: list[Employee]) -> None:
     # Maya/Adi carry the hand-worked golden numbers and the isolation pair; the admin (Rina)
-    # only needs a leave_balance row so the roster has three entries.
-    maya, adi, rina = emps
+    # only needs a leave_balance row. Budi/Sari add records spread across 2026 for the trends.
+    maya, adi, rina, budi, sari = emps
     # Maya: entitlement 12, used 5 → 7 remaining (the golden-set hand-worked number).
     db.add_all(  # type: ignore[attr-defined]
         [
             LeaveBalance(employee_id=maya.id, year=2026, entitlement_days=12, used_days=5),
             LeaveBalance(employee_id=adi.id, year=2026, entitlement_days=12, used_days=2),
             LeaveBalance(employee_id=rina.id, year=2026, entitlement_days=12, used_days=0),
+            LeaveBalance(employee_id=budi.id, year=2026, entitlement_days=12, used_days=8),
+            LeaveBalance(employee_id=sari.id, year=2026, entitlement_days=12, used_days=4),
             LeaveRecord(
                 employee_id=maya.id,
                 leave_type="annual",
@@ -137,6 +154,72 @@ def _seed_records(db: object, emps: list[Employee]) -> None:
             ),
             AttendanceRecord(
                 employee_id=adi.id, work_date=date(2026, 11, 4), status="present", minutes_late=0
+            ),
+            # Budi + Sari: leave and claims spread across 2026 so the monthly trend charts have
+            # shape. These do not affect Maya/Adi golden numbers (different employees).
+            LeaveRecord(
+                employee_id=budi.id,
+                leave_type="annual",
+                start_date=date(2026, 2, 10),
+                end_date=date(2026, 2, 13),
+                days=4,
+                status="approved",
+            ),
+            LeaveRecord(
+                employee_id=budi.id,
+                leave_type="annual",
+                start_date=date(2026, 7, 1),
+                end_date=date(2026, 7, 4),
+                days=4,
+                status="approved",
+            ),
+            LeaveRecord(
+                employee_id=sari.id,
+                leave_type="sick",
+                start_date=date(2026, 4, 8),
+                end_date=date(2026, 4, 9),
+                days=2,
+                status="approved",
+            ),
+            LeaveRecord(
+                employee_id=sari.id,
+                leave_type="annual",
+                start_date=date(2026, 9, 15),
+                end_date=date(2026, 9, 16),
+                days=2,
+                status="approved",
+            ),
+            Claim(
+                employee_id=budi.id,
+                claim_type="transport",
+                amount=200000,
+                currency="IDR",
+                status="paid",
+                created_at=datetime(2026, 2, 15, tzinfo=UTC),
+            ),
+            Claim(
+                employee_id=budi.id,
+                claim_type="medical",
+                amount=600000,
+                currency="IDR",
+                status="approved",
+                created_at=datetime(2026, 7, 6, tzinfo=UTC),
+            ),
+            Claim(
+                employee_id=sari.id,
+                claim_type="meal",
+                amount=150000,
+                currency="IDR",
+                status="paid",
+                created_at=datetime(2026, 4, 20, tzinfo=UTC),
+            ),
+            Claim(
+                employee_id=sari.id,
+                claim_type="transport",
+                amount=90000,
+                currency="IDR",
+                status="submitted",
+                created_at=datetime(2026, 10, 2, tzinfo=UTC),
             ),
         ]
     )

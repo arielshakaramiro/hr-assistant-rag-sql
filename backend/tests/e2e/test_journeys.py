@@ -111,6 +111,30 @@ def test_admin_sees_team_dashboard(page: Page) -> None:
     expect(page.get_by_role("cell", name="Maya Putri")).to_be_visible()
 
 
+def test_admin_filters_drills_down_and_charts(page: Page) -> None:
+    # HR admin v2: the department filter narrows the headcount, a roster row drills down to one
+    # employee, and the monthly trend charts render.
+    page.goto(BASE)
+    page.fill("#email", "hr@example.com")
+    page.fill("#pw", "demo-hr")
+    page.get_by_role("button", name="Sign in").click()
+    expect(page.get_by_text("Ask about policy")).to_be_visible(timeout=10000)
+    page.get_by_role("button", name="Team overview").click()
+    expect(page.get_by_role("heading", name="Team overview")).to_be_visible(timeout=10000)
+
+    # The trend charts are present (whole-company, labelled).
+    expect(page.get_by_role("img", name="Leave days taken")).to_be_visible()
+
+    # Filter to Engineering: headcount drops to 2 (Maya + Budi); Adi (Finance) leaves the roster.
+    page.locator(".filter select").select_option("Engineering")
+    expect(page.locator(".card", has_text="Headcount")).to_contain_text("2")
+    expect(page.get_by_role("cell", name="Adi Santoso")).to_have_count(0)
+
+    # Drill down into a roster row → the employee's own panel appears.
+    page.get_by_role("cell", name="Budi Wijaya").click()
+    expect(page.locator(".drilldown")).to_contain_text("Budi Wijaya")
+
+
 def test_wrong_password_shows_generic_error(page: Page) -> None:
     page.goto(BASE)
     page.fill("#email", "maya@example.com")
