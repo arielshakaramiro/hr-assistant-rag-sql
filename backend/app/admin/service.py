@@ -20,6 +20,10 @@ from app.db.models import AttendanceRecord, Claim, Employee, LeaveBalance, Leave
 
 CURRENT_YEAR = 2026  # same convention as the SQL agent schema and the seed
 
+# The one published numeric claim limit in the handbook (§6.3: meal claims capped at
+# Rp 100,000/day). A meal claim above it is an exception HR may want to review.
+MEAL_CLAIM_CAP = 100_000
+
 
 @dataclass(frozen=True)
 class RosterRow:
@@ -60,6 +64,14 @@ class MonthlyTrends:
     # LeaveRecord.start_date month; claims is total amount by Claim.created_at month.
     leave_days: list[int]
     claim_amount: list[float]
+
+
+@dataclass(frozen=True)
+class AnomalyFlag:
+    code: str  # stable identifier (pending_leave | meal_over_cap)
+    label: str  # human-readable, count already folded in
+    count: int
+    severity: str  # warn | info — drives the dashboard pill colour
 
 
 def _employee_ids(db: Session, department: str | None) -> set[int] | None:
@@ -244,3 +256,44 @@ def monthly_trends(db: Session) -> MonthlyTrends:
         claim_amount[int(month) - 1] = float(amount)
 
     return MonthlyTrends(leave_days=leave_days, claim_amount=claim_amount)
+
+
+def anomaly_flags(db: Session) -> list[AnomalyFlag]:
+    """Read-only "needs attention" callouts computed from whole-company aggregates: leave requests
+    awaiting a decision, and meal claims above the handbook's published cap. Counts only — no raw
+    per-employee rows (the drill-down is the place for that). A flag is omitted when its count is
+    zero so the dashboard shows only live issues."""
+    flags: list[AnomalyFlag] = []
+
+    pending = (
+        db.scalar(select(func.count(LeaveRecord.id)).where(LeaveRecord.status == "pending")) or 0
+    )
+    if pending:
+        flags.append(
+            AnomalyFlag(
+                code="pending_leave",
+                label=f"{pending} leave request(s) awaiting a decision",
+                count=int(pending),
+                severity="warn",
+            )
+        )
+
+    over_cap = (
+        db.scalar(
+            select(func.count(Claim.id)).where(
+                Claim.claim_type == "meal", Claim.amount > MEAL_CLAIM_CAP
+            )
+        )
+        or 0
+    )
+    if over_cap:
+        flags.append(
+            AnomalyFlag(
+                code="meal_over_cap",
+                label=f"{over_cap} meal claim(s) above the Rp {MEAL_CLAIM_CAP:,} cap",
+                count=int(over_cap),
+                severity="warn",
+            )
+        )
+
+    return flags

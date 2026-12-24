@@ -11,7 +11,7 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.admin.service import employee_detail, monthly_trends, team_overview
+from app.admin.service import anomaly_flags, employee_detail, monthly_trends, team_overview
 from app.api.deps import get_db, require_hr_admin
 from app.core.reason_codes import ErrorCode
 from app.db.models import Employee
@@ -61,3 +61,12 @@ def gaps(
 ) -> dict:
     # Handbook-coverage gaps from QueryMetric metadata only (no stored question text).
     return {"success": True, "data": asdict(handbook_gaps(db))}
+
+
+@router.get("/anomalies")
+def anomalies(
+    _: Employee = Depends(require_hr_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    # Read-only "needs attention" flags from aggregates (pending leave, meal claims over cap).
+    return {"success": True, "data": [asdict(f) for f in anomaly_flags(db)]}
