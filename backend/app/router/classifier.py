@@ -16,8 +16,9 @@ from app.core.reason_codes import Route
 SYSTEM = """You route an employee's HR question to exactly one category and give a short reason.
 
 Categories:
-- POLICY: answerable from the company handbook (rules, entitlements, limits).
-  e.g. "overtime policy?", "how many sick days?"
+- POLICY: answerable from the company handbook (rules, entitlements, limits, and PROCEDURES —
+  how to request, apply for, or submit something, even when it names leave/claims).
+  e.g. "overtime policy?", "how many sick days?", "how do I request annual leave?"
 - DATA: about THIS employee's own records (their leave balance, attendance, claims).
   e.g. "my remaining leave?", "my latest claim status?"
 - BOTH: needs the handbook AND the employee's own data together.
