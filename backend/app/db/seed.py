@@ -275,8 +275,33 @@ def seed(with_policies: bool = True) -> None:
         print(f"seeded {len(emps)} employees, {n_chunks} policy chunks (first id={first_id})")
 
 
+# Any constant works; it only has to be the same for every instance that starts at once.
+_INGEST_LOCK_KEY = 4_820_001
+
+
+def ingest_policies_if_empty() -> int:
+    """Ingest the handbook only when there are no policy chunks. Touches no other data.
+
+    Runs at server start for hosts without a shell. The advisory lock is released at commit, so
+    instances that cold-start together cannot ingest the handbook twice.
+    """
+    with SessionLocal() as db:
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _INGEST_LOCK_KEY})
+        if db.scalar(select(PolicyChunk.id).limit(1)) is not None:
+            return 0
+        # A migration can empty policy_chunk and leave its parent rows behind.
+        db.execute(text("DELETE FROM policy_doc"))
+        n = _ingest_policies(db)
+        db.commit()
+    print(f"ingested {n} policy chunks")
+    return n
+
+
 if __name__ == "__main__":
     import sys
 
     # `python -m app.db.seed --no-policies` skips handbook ingestion (no embedding model).
-    seed(with_policies="--no-policies" not in sys.argv)
+    if "--policies-if-empty" in sys.argv:
+        ingest_policies_if_empty()
+    else:
+        seed(with_policies="--no-policies" not in sys.argv)
