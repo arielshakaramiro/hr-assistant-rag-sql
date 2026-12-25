@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "./api";
+import { AsciiWave } from "./fx/AsciiWave";
 import { Icon } from "./Icon";
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
@@ -25,6 +26,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <main className="signin-wrap">
+      <AsciiWave />
       <form className="signin" onSubmit={submit}>
         <h1 className="brand">
           <span className="mark">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import "./app.css";
 import { api, type Me, type Sources } from "./api";
 import { Chat } from "./Chat";
+import { FlowField } from "./fx/FlowField";
 import { Icon } from "./Icon";
 import { SignIn } from "./SignIn";
 import { SourcesDrawer } from "./SourcesDrawer";
@@ -80,6 +81,7 @@ export default function App() {
 
   return (
     <div className="shell">
+      <FlowField />
       <aside className={`sidebar${navOpen ? " open" : ""}`} aria-label="Sidebar">
         <div className="brand">
           <span className="mark">

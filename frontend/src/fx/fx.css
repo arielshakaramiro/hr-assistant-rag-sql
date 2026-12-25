@@ -1,0 +1,35 @@
+/* Decorative layer: backdrops, glass surfaces, pointer spotlight. Uses the existing tokens only. */
+.fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.fx-ascii { opacity: 0.9;
+  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15) 18%, #000 70%); }
+.fx-flow { opacity: 0.7; }
+html[data-theme="light"] .fx-ascii { opacity: 0.4; }
+html[data-theme="light"] .fx-flow { opacity: 0.55; }
+
+.signin, .sidebar, .topbar, .bubble, .card, .trend, .composer-inner, .chip, .drilldown {
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.sidebar { background: color-mix(in srgb, var(--bg-2) 72%, transparent); }
+.bubble.user { background: color-mix(in srgb, var(--accent-soft) 88%, transparent); }
+.composer { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 70%, transparent) 40%); }
+.signin { padding: 34px 30px; border-color: color-mix(in srgb, var(--accent) 30%, var(--divider));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); animation: viewin 0.5s var(--ease) both; }
+
+.card, .chip, .bubble, .trend, .signin, .composer-inner { position: relative; isolation: isolate; }
+.card::after, .chip::after, .bubble::after, .trend::after, .signin::after, .composer-inner::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%);
+  opacity: 0; transition: opacity 0.25s var(--ease);
+}
+.card:hover::after, .chip:hover::after, .bubble:hover::after, .trend:hover::after,
+.signin:hover::after, .composer-inner:hover::after { opacity: 1; }
+
+.hero-head h2 {
+  background: linear-gradient(100deg, var(--text) 40%, var(--accent) 50%, var(--text) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shine 7s linear infinite;
+}
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-head h2 { background: none; color: var(--text); } }
