@@ -22,7 +22,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-EMBED_DIM = 384  # bge-small-en-v1.5 / all-MiniLM-L6-v2 output dimension
+from app.core.config import settings
+
+# Embedding vector dimension, driven by the configured provider/model (EMBED_DIM). Changing it
+# requires a migration (ALTER the column + recreate the index) and re-ingesting the handbook.
+EMBED_DIM = settings.embed_dim
 
 
 class Base(DeclarativeBase):

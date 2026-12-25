@@ -16,10 +16,9 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PIP_DEFAULT_TIMEOUT=180 PIP_RETRIES=5
 
 COPY backend/ ./backend/
-# Install CPU-only torch first (the CUDA build pulled by sentence-transformers would add
-# several GB of GPU libraries that are useless on a CPU host), then the app.
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch \
-    && pip install ./backend
+# Embeddings are called over HTTP (no in-process model), so there is no torch/sentence-transformers
+# to install — the image stays small and fits a 512 MB host.
+RUN pip install ./backend
 COPY --from=frontend /frontend/dist ./frontend/dist
 
 WORKDIR /app/backend
