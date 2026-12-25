@@ -11,7 +11,14 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.admin.service import anomaly_flags, employee_detail, monthly_trends, team_overview
+from app.admin.service import (
+    CURRENT_YEAR,
+    anomaly_flags,
+    company_report,
+    employee_detail,
+    monthly_trends,
+    team_overview,
+)
 from app.api.deps import get_db, require_hr_admin
 from app.core.reason_codes import ErrorCode
 from app.db.models import Employee
@@ -70,3 +77,16 @@ def anomalies(
 ) -> dict:
     # Read-only "needs attention" flags from aggregates (pending leave, meal claims over cap).
     return {"success": True, "data": [asdict(f) for f in anomaly_flags(db)]}
+
+
+@router.get("/report")
+def report(
+    _: Employee = Depends(require_hr_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    # A downloadable plain-text company summary of the same aggregates shown on the dashboard.
+    content = company_report(db)
+    return {
+        "success": True,
+        "data": {"filename": f"hr-company-report-{CURRENT_YEAR}.txt", "content": content},
+    }

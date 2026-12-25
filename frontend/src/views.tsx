@@ -317,8 +317,8 @@ const toCsv = (header: string[], rows: (string | number)[][]): string => {
 };
 
 // Trigger a browser download of `text` as `filename`, via a transient object URL.
-const download = (filename: string, text: string): void => {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+const download = (filename: string, text: string, mime = "text/csv;charset=utf-8"): void => {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -497,6 +497,10 @@ export function TeamView() {
       ),
     );
 
+  // Fetch the server-built company report (all aggregates in one document) and save it.
+  const downloadReport = () =>
+    api.report().then((r) => download(r.data.filename, r.data.content, "text/plain;charset=utf-8"));
+
   return (
     <div className="page">
       <h2>Team overview</h2>
@@ -520,9 +524,14 @@ export function TeamView() {
             ))}
           </select>
         </label>
-        <button className="fbtn" type="button" onClick={exportRoster}>
-          <Icon name="claim" size={14} /> Export CSV
-        </button>
+        <div className="toolbar-actions">
+          <button className="fbtn" type="button" onClick={exportRoster}>
+            <Icon name="claim" size={14} /> Export CSV
+          </button>
+          <button className="fbtn" type="button" onClick={downloadReport}>
+            <Icon name="chart" size={14} /> Download report
+          </button>
+        </div>
       </div>
 
       <div className="cards">
