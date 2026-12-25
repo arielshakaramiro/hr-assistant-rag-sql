@@ -278,6 +278,8 @@ export const api = {
   trends: () => get<{ success: boolean; data: MonthlyTrends }>("/api/v1/admin/trends"),
   gaps: () => get<{ success: boolean; data: HandbookGaps }>("/api/v1/admin/gaps"),
   anomalies: () => get<{ success: boolean; data: AnomalyFlag[] }>("/api/v1/admin/anomalies"),
+  report: () =>
+    get<{ success: boolean; data: { filename: string; content: string } }>("/api/v1/admin/report"),
   myLeave: () => get<{ success: boolean; data: LeaveSummary }>("/api/v1/me/leave"),
   myAttendance: () =>
     get<{ success: boolean; data: AttendanceSummary }>("/api/v1/me/attendance"),
