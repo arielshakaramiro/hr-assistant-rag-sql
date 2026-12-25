@@ -297,3 +297,79 @@ def anomaly_flags(db: Session) -> list[AnomalyFlag]:
         )
 
     return flags
+
+
+MONTH_NAMES = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def company_report(db: Session) -> str:
+    """A plain-text, whole-company summary for HR to download — the same aggregates shown on the
+    dashboard, composed into one document. Reuses the existing aggregate functions so the report
+    and the dashboard can never disagree. Read-only, no LLM. (Scheduling/emailing a report is
+    deferred — notifications are out of scope; this covers the download half of the item.)"""
+    # Local import avoids an obs→admin cycle at module load.
+    from app.obs.metrics import handbook_gaps
+
+    ov = team_overview(db)
+    trends = monthly_trends(db)
+    gaps = handbook_gaps(db)
+    flags = anomaly_flags(db)
+
+    lines: list[str] = []
+    lines.append(f"HR COMPANY REPORT — {CURRENT_YEAR}")
+    lines.append("(All figures synthetic; whole-company, read-only.)")
+    lines.append("")
+
+    lines.append("OVERVIEW")
+    lines.append(f"  Headcount: {ov.headcount}")
+    lines.append(
+        f"  Leave: {ov.leave['used_days']} used / {ov.leave['entitlement_days']} entitled "
+        f"→ {ov.leave['remaining_days']} remaining; {ov.leave['pending_requests']} pending"
+    )
+    lines.append("")
+
+    lines.append("BY DEPARTMENT")
+    for dept, n in sorted(ov.by_department.items()):
+        lines.append(f"  {dept}: {n}")
+    lines.append("")
+
+    lines.append("CLAIMS BY STATUS")
+    for status in sorted(ov.claims_count):
+        amount = ov.claims_amount.get(status, 0.0)
+        lines.append(f"  {status}: {ov.claims_count[status]} (Rp {amount:,.0f})")
+    lines.append("")
+
+    lines.append("MONTHLY TRENDS (leave days taken / claim amount)")
+    for i, name in enumerate(MONTH_NAMES):
+        lines.append(f"  {name}: {trends.leave_days[i]} days / Rp {trends.claim_amount[i]:,.0f}")
+    lines.append("")
+
+    lines.append("HANDBOOK GAPS")
+    lines.append(
+        f"  Policy/both queries: {gaps.policy_total}; abstained: {gaps.policy_abstained} "
+        f"({gaps.abstain_rate:.0%})"
+    )
+    lines.append("")
+
+    lines.append("NEEDS ATTENTION")
+    if flags:
+        for f in flags:
+            lines.append(f"  - {f.label}")
+    else:
+        lines.append("  (nothing flagged)")
+    lines.append("")
+
+    return "\n".join(lines)

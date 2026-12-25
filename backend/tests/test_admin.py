@@ -141,6 +141,26 @@ def test_anomalies_require_admin() -> None:
 
 
 @requires_db
+def test_company_report_composes_the_aggregates() -> None:
+    c = _client_for(ADMIN)
+    data = c.get("/api/v1/admin/report").json()["data"]
+    assert data["filename"] == "hr-company-report-2026.txt"
+    text = data["content"]
+    # Key sections and hand-worked seed figures are present (same numbers as the dashboard).
+    assert "HR COMPANY REPORT" in text
+    assert "Headcount: 5" in text
+    assert "19 used / 60 entitled" in text
+    assert "leave request(s) awaiting a decision" in text
+    assert "above the Rp 100,000 cap" in text
+
+
+@requires_db
+def test_report_requires_admin() -> None:
+    assert _client_for(MAYA).get("/api/v1/admin/report").status_code == 403
+    assert TestClient(app).get("/api/v1/admin/report").status_code == 401
+
+
+@requires_db
 def test_drill_down_requires_admin() -> None:
     c = _client_for(MAYA)
     assert c.get("/api/v1/admin/employee/1").status_code == 403
