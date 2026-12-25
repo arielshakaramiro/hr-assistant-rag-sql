@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { api, type ChatData, type Sources, type Turn as HistoryTurn } from "./api";
+import { BlurText } from "./fx/BlurText";
+import { useTypewriter } from "./fx/useTypewriter";
 import { Icon } from "./Icon";
 
 interface Turn {
@@ -24,6 +26,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
+  const hint = useTypewriter(CHIPS.map((c) => c.text));
 
   async function ask(question: string) {
     const q = question.trim();
@@ -66,7 +69,9 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
           <p className="eyebrow">
             <span className="pulse" /> Policy search and records query
           </p>
-          <h2>Ask about policy or your own records</h2>
+          <h2>
+            <BlurText text="Ask about policy or your own records" accent={3} delay={0.1} />
+          </h2>
           <p>
             Leave, attendance, claims, and company policy — answered with sources. You only ever
             see your own data. <span className="sample-tag">sample demo data</span>
@@ -107,7 +112,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
                 ask(input);
               }
             }}
-            placeholder="Ask about your leave, attendance, claims, or company policy…"
+            placeholder={hint}
           />
           <button className="send" type="button" onClick={() => ask(input)} disabled={busy}>
             Send <Icon name="send" size={16} />

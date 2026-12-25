@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "./api";
 import { AsciiWave } from "./fx/AsciiWave";
+import { BlurText } from "./fx/BlurText";
 import { Icon } from "./Icon";
 
 const FEATURES = [
@@ -24,7 +25,7 @@ function Showcase() {
         <span className="pulse" /> Policy search and records, in one place
       </p>
       <p className="headline">
-        HR answers you can <em>verify.</em>
+        <BlurText text="HR answers you can verify." accent={1} delay={0.1} />
       </p>
       <ul className="features">
         {FEATURES.map((f) => (

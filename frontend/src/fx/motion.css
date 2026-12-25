@@ -1,0 +1,65 @@
+/* Entrance and hover motion. `backwards` fill and the `translate` property leave hover transforms free.
+   index.css switches all of this off under prefers-reduced-motion. */
+@keyframes blurin { from { opacity: 0; filter: blur(12px); translate: 0 16px; } }
+@keyframes grow { from { scale: 1 0; } }
+
+.blur-word { display: inline-block; animation: blurin 0.8s var(--ease) backwards; }
+.blur-word.accent { color: var(--accent); text-shadow: 0 0 34px color-mix(in srgb, var(--accent) 45%, transparent); }
+.hero-head h2 { background: none; color: var(--text); animation: none; }
+
+.showcase, .signin { animation: none; }
+:is(.showcase .eyebrow, .features li, .trace, .signin, .signin > *, .hero-head .eyebrow, .hero-head p, .chip,
+    .composer-inner, .consent, .sidebar .brand, .nav button, .usercard, .page > h2, .page > .lead, .card, .trend,
+    .flag, .drilldown, table.data tr, .msg, .notice, .answer) {
+  animation: blurin 0.7s var(--ease) backwards;
+}
+.view { animation: blurin 0.45s var(--ease) backwards; }
+
+.features li:nth-child(1) { animation-delay: 0.55s; }
+.features li:nth-child(2) { animation-delay: 0.68s; }
+.features li:nth-child(3) { animation-delay: 0.81s; }
+.trace { animation-delay: 0.95s; }
+.trace li { animation: blurin 0.6s var(--ease) backwards; }
+.trace li:nth-child(1) { animation-delay: 1.2s; }
+.trace li:nth-child(2) { animation-delay: 1.5s; }
+.trace li:nth-child(3) { animation-delay: 1.8s; }
+.trace li:nth-child(4) { animation-delay: 2.1s; }
+
+.signin { animation-delay: 0.15s; }
+.signin > :nth-child(1) { animation-delay: 0.3s; }
+.signin > :nth-child(2) { animation-delay: 0.38s; }
+.signin > :nth-child(3) { animation-delay: 0.46s; }
+.signin > :nth-child(4) { animation-delay: 0.54s; }
+.signin > :nth-child(5) { animation-delay: 0.62s; }
+.signin > :nth-child(n + 6) { animation-delay: 0.7s; }
+
+.hero-head p:not(.eyebrow) { animation-delay: 0.55s; }
+.chip:nth-child(1) { animation-delay: 0.65s; }
+.chip:nth-child(2) { animation-delay: 0.75s; }
+.chip:nth-child(3) { animation-delay: 0.85s; }
+.chip:nth-child(4) { animation-delay: 0.95s; }
+.composer-inner, .consent { animation-delay: 0.3s; }
+
+.nav button:nth-child(1) { animation-delay: 0.08s; }
+.nav button:nth-child(2) { animation-delay: 0.13s; }
+.nav button:nth-child(3) { animation-delay: 0.18s; }
+.nav button:nth-child(4) { animation-delay: 0.23s; }
+.nav button:nth-child(5) { animation-delay: 0.28s; }
+.nav button:nth-child(6) { animation-delay: 0.33s; }
+.nav button:nth-child(n + 7) { animation-delay: 0.38s; }
+
+.card:nth-child(2), table.data tr:nth-child(2) { animation-delay: 0.08s; }
+.card:nth-child(3), table.data tr:nth-child(3) { animation-delay: 0.16s; }
+.card:nth-child(4), table.data tr:nth-child(4) { animation-delay: 0.24s; }
+.card:nth-child(n + 5), table.data tr:nth-child(n + 5) { animation-delay: 0.32s; }
+.bar { transform-origin: bottom; animation: grow 0.8s var(--ease) 0.2s backwards; }
+
+/* light sweeping across primary buttons */
+.send { position: relative; overflow: hidden; }
+.send::after { content: ""; position: absolute; inset: 0; translate: -110% 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, #fff 45%, transparent) 50%, transparent 70%); }
+.send:hover::after { translate: 110% 0; transition: translate 0.7s var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  *::before, *::after { animation: none !important; transition: none !important; }
+}
