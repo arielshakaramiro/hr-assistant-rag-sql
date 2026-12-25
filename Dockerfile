@@ -19,10 +19,12 @@ COPY backend/ ./backend/
 # Embeddings are called over HTTP (no in-process model), so there is no torch/sentence-transformers
 # to install — the image stays small and fits a 512 MB host.
 RUN pip install ./backend
+COPY data/policy ./data/policy
 COPY --from=frontend /frontend/dist ./frontend/dist
 
 WORKDIR /app/backend
 EXPOSE 8000
 
-# Run migrations, then the server. The DB URL and LLM settings come from the environment.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Run migrations, ingest the handbook if there are no chunks yet (a failure there is logged
+# and the server still starts), then the server. The DB URL and LLM settings come from the environment.
+CMD ["sh", "-c", "alembic upgrade head && { python -m app.db.seed --policies-if-empty || echo 'handbook ingestion failed'; } && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
