@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import {
   api,
+  type AnomalyFlag,
   type AttendanceSummary,
   type ClaimsSummary,
   type EmployeeDetail,
@@ -447,6 +448,7 @@ export function TeamView() {
   const [t, setT] = useState<TeamOverview | null>(null);
   const [trends, setTrends] = useState<MonthlyTrends | null>(null);
   const [gaps, setGaps] = useState<HandbookGaps | null>(null);
+  const [anomalies, setAnomalies] = useState<AnomalyFlag[]>([]);
   const [dept, setDept] = useState<string>("");
   const [selected, setSelected] = useState<RosterRow | null>(null);
   const [failed, setFailed] = useState(false);
@@ -458,7 +460,7 @@ export function TeamView() {
       .catch(() => setFailed(true));
   }, [dept]);
 
-  // Trends and handbook gaps are whole-company (not re-fetched per department filter) — loaded once.
+  // Trends, gaps and anomalies are whole-company (not re-fetched per department filter) — once.
   useEffect(() => {
     api
       .trends()
@@ -468,6 +470,10 @@ export function TeamView() {
       .gaps()
       .then((r) => setGaps(r.data))
       .catch(() => setGaps(null));
+    api
+      .anomalies()
+      .then((r) => setAnomalies(r.data))
+      .catch(() => setAnomalies([]));
   }, []);
 
   if (failed) return <p className="lead">Could not load the team dashboard.</p>;
@@ -543,6 +549,20 @@ export function TeamView() {
           <div className="v">{t.leave.pending_requests}</div>
         </div>
       </div>
+
+      {anomalies.length > 0 && (
+        <>
+          <h3>Needs attention</h3>
+          <div className="flags">
+            {anomalies.map((a) => (
+              <div className={`flag ${a.severity}`} key={a.code}>
+                <Icon name="shield" size={15} />
+                <span>{a.label}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {trends && (
         <>

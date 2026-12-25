@@ -122,6 +122,25 @@ def test_monthly_trends_has_twelve_zero_filled_buckets() -> None:
 
 
 @requires_db
+def test_anomaly_flags_from_seed() -> None:
+    c = _client_for(ADMIN)
+    flags = c.get("/api/v1/admin/anomalies").json()["data"]
+    by_code = {f["code"]: f for f in flags}
+    # Seed has one pending leave request (Maya) and one meal claim over the Rp 100,000 cap
+    # (Sari, 150,000). Each surfaces as a warn flag with its count.
+    assert by_code["pending_leave"]["count"] == 1
+    assert by_code["pending_leave"]["severity"] == "warn"
+    assert by_code["meal_over_cap"]["count"] == 1
+    assert "100,000" in by_code["meal_over_cap"]["label"]
+
+
+@requires_db
+def test_anomalies_require_admin() -> None:
+    assert _client_for(MAYA).get("/api/v1/admin/anomalies").status_code == 403
+    assert TestClient(app).get("/api/v1/admin/anomalies").status_code == 401
+
+
+@requires_db
 def test_drill_down_requires_admin() -> None:
     c = _client_for(MAYA)
     assert c.get("/api/v1/admin/employee/1").status_code == 403

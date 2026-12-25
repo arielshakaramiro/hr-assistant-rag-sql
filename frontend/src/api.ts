@@ -133,6 +133,14 @@ export interface HandbookGaps {
   by_route: Record<string, { total: number; abstained: number }>;
 }
 
+// A read-only "needs attention" callout from whole-company aggregates (count only, no raw rows).
+export interface AnomalyFlag {
+  code: string;
+  label: string;
+  count: number;
+  severity: string;
+}
+
 // The signed-in employee's own records (GET /api/v1/me/*). Read-only, scoped to themselves.
 export interface LeaveRecordRow {
   leave_type: string;
@@ -269,6 +277,7 @@ export const api = {
     get<{ success: boolean; data: EmployeeDetail }>(`/api/v1/admin/employee/${id}`),
   trends: () => get<{ success: boolean; data: MonthlyTrends }>("/api/v1/admin/trends"),
   gaps: () => get<{ success: boolean; data: HandbookGaps }>("/api/v1/admin/gaps"),
+  anomalies: () => get<{ success: boolean; data: AnomalyFlag[] }>("/api/v1/admin/anomalies"),
   myLeave: () => get<{ success: boolean; data: LeaveSummary }>("/api/v1/me/leave"),
   myAttendance: () =>
     get<{ success: boolean; data: AttendanceSummary }>("/api/v1/me/attendance"),
