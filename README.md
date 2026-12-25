@@ -5,6 +5,9 @@ handbook) and an employee's **own leave, attendance and claims** (a guarded SQL 
 strict per-employee access control. Every answer shows its sources — the policy citations, or
 the exact SQL that ran and its result.
 
+**Live demo:** <https://hr-assistant-rag-sql.vercel.app> (demo accounts under
+[Getting started](#getting-started)).
+
 > All data in this project is **synthetic**. It is a portfolio demonstration, not a product
 > handling real employee records.
 
@@ -69,16 +72,16 @@ The free local model stumbles on a couple of ambiguously-phrased aggregate SQL q
 ## Stack
 
 - **Backend:** FastAPI (Python 3.12), SQLAlchemy + Alembic, PostgreSQL 16 with `pgvector`.
-- **AI:** a question router, RAG over pgvector with local `sentence-transformers` embeddings, a
-  guarded read-only SQL agent. Model via any OpenAI-compatible endpoint — local Ollama for
-  development/eval, a hosted free tier (Groq Llama 3.3 70B) for the deployed demo.
+- **AI:** a question router, RAG over pgvector, a guarded read-only SQL agent. Chat and
+  embeddings go through any OpenAI-compatible endpoint: local Ollama for development/eval, free
+  hosted tiers for the deployed demo (Groq Llama 3.3 70B for chat, Jina for embeddings).
 - **Frontend:** Vite + React + TypeScript, built to static files and served by the backend from
   **one Docker container**. Dark/light, keyboard-accessible, self-hosted fonts.
 
 ## Getting started
 
 Prerequisites: Docker, Python 3.12, Node 22. (For local AI eval: [Ollama](https://ollama.com)
-with `qwen2.5:7b` pulled.)
+with `qwen2.5:7b` and `nomic-embed-text` pulled.)
 
 ```bash
 # 1. Start PostgreSQL + pgvector
@@ -133,9 +136,9 @@ axe-core, three widths) pass on the shipped screens.
 
 ## Continuous integration
 
-The CI workflow is provided at `.github/ci-pending/ci.yml.txt`. To activate it, move it to
-`.github/workflows/ci.yml` and commit (adding a workflow requires the `workflow` token scope).
-It runs the deterministic checks on PostgreSQL and builds the frontend.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to
+`main`: lint, format and type checks, a schema check against PostgreSQL + pgvector, the tests that
+need no model, and the frontend lint and build.
 
 ## License
 
