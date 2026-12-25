@@ -1,7 +1,7 @@
 """Minimal OpenAI-compatible chat client over httpx.
 
 One client serves both local Ollama (qwen2.5, $0, nothing leaves) and hosted Groq
-(Llama 3.3 70B, free tier) — both speak the OpenAI /chat/completions shape. Provider is
+(gpt-oss-120b, free tier) — both speak the OpenAI /chat/completions shape. Provider is
 chosen entirely by env (LLM_BASE_URL / LLM_API_KEY / LLM_MODEL), so swapping is config-only.
 """
 
@@ -14,9 +14,35 @@ import httpx
 
 from app.core.config import settings
 
+_REASONING_HEADROOM = 1024
+
 
 class LLMError(RuntimeError):
     """Raised when the provider is unreachable or returns an error (mapped to LLM_UNAVAILABLE)."""
+
+
+def _payload(
+    messages: list[dict[str, str]],
+    model: str | None,
+    temperature: float | None,
+    max_tokens: int,
+) -> dict[str, object]:
+    name = model or settings.llm_model
+    payload: dict[str, object] = {
+        "model": name,
+        "messages": messages,
+        "temperature": settings.llm_temperature if temperature is None else temperature,
+        "max_tokens": max_tokens,
+    }
+    if name.startswith("openai/gpt-oss"):
+        # Reasoning tokens come out of the same budget as the answer. Without headroom the
+        # small caps used by the router and contextualizer can leave the content empty.
+        payload |= {
+            "reasoning_effort": "low",
+            "include_reasoning": False,
+            "max_tokens": max_tokens + _REASONING_HEADROOM,
+        }
+    return payload
 
 
 def chat(
@@ -29,12 +55,7 @@ def chat(
 ) -> str:
     """Return the assistant message content for a chat completion."""
     url = settings.llm_base_url.rstrip("/") + "/chat/completions"
-    payload = {
-        "model": model or settings.llm_model,
-        "messages": messages,
-        "temperature": settings.llm_temperature if temperature is None else temperature,
-        "max_tokens": max_tokens,
-    }
+    payload = _payload(messages, model, temperature, max_tokens)
     headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
     try:
         resp = httpx.post(url, json=payload, headers=headers, timeout=timeout)
@@ -63,13 +84,7 @@ def chat_stream(
     by `data: [DONE]`. Transport errors map to LLMError, exactly as `chat` does.
     """
     url = settings.llm_base_url.rstrip("/") + "/chat/completions"
-    payload = {
-        "model": model or settings.llm_model,
-        "messages": messages,
-        "temperature": settings.llm_temperature if temperature is None else temperature,
-        "max_tokens": max_tokens,
-        "stream": True,
-    }
+    payload = _payload(messages, model, temperature, max_tokens) | {"stream": True}
     headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
     try:
         with httpx.stream("POST", url, json=payload, headers=headers, timeout=timeout) as resp:
