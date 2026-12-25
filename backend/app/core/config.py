@@ -26,7 +26,7 @@ class Settings(BaseSettings):
             raise RuntimeError("SESSION_SECRET is still the dev default — set a strong secret.")
 
     # LLM: any OpenAI-compatible endpoint.
-    # Local default = Ollama (qwen2.5); prod = Groq (Llama 3.3 70B).
+    # Local default = Ollama (qwen2.5); prod = Groq (gpt-oss-120b).
     llm_base_url: str = "http://localhost:11434/v1"
     llm_api_key: str = "ollama"  # Ollama ignores it; Groq needs a real key in the env.
     llm_model: str = "qwen2.5:7b"

@@ -74,7 +74,7 @@ The free local model stumbles on a couple of ambiguously-phrased aggregate SQL q
 - **Backend:** FastAPI (Python 3.12), SQLAlchemy + Alembic, PostgreSQL 16 with `pgvector`.
 - **AI:** a question router, RAG over pgvector, a guarded read-only SQL agent. Chat and
   embeddings go through any OpenAI-compatible endpoint: local Ollama for development/eval, free
-  hosted tiers for the deployed demo (Groq Llama 3.3 70B for chat, Jina for embeddings).
+  hosted tiers for the deployed demo (Groq gpt-oss-120b for chat, Jina for embeddings).
 - **Frontend:** Vite + React + TypeScript, built to static files and served by the backend from
   **one Docker container**. Dark/light, keyboard-accessible, self-hosted fonts.
 
