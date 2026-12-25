@@ -55,7 +55,16 @@ def _messages(hits: list[Retrieved], question: str) -> list[dict[str, str]]:
 
 
 def answer_policy_question(db: Session, question: str) -> PolicyAnswer:
-    hits: list[Retrieved] = retrieve(db, question)
+    try:
+        hits: list[Retrieved] = retrieve(db, question)
+    except LLMError:
+        # Embedding the question failed (provider down). Surface a recoverable error, don't crash.
+        return PolicyAnswer(
+            answer="Couldn't reach the policy search just now. Please try again.",
+            citations=[],
+            confidence=Confidence.LOW,
+            abstained=False,
+        )
     top = hits[0].similarity if hits else 0.0
 
     # Weak retrieval → abstain rather than guess.
@@ -103,7 +112,11 @@ def stream_policy_answer(db: Session, question: str) -> PolicyStream:
     and citations as `answer_policy_question`. A short leading buffer lets us detect the
     NOT_IN_HANDBOOK sentinel before emitting anything, so a declined answer becomes a clean
     abstain instead of leaking the sentinel to the user."""
-    hits: list[Retrieved] = retrieve(db, question)
+    try:
+        hits: list[Retrieved] = retrieve(db, question)
+    except LLMError:
+        msg = "Couldn't reach the policy search just now. Please try again."
+        return PolicyStream(citations=[], confidence=Confidence.LOW, tokens=iter([msg]), answer=msg)
     top = hits[0].similarity if hits else 0.0
 
     if not hits or top < settings.retrieval_min_score:

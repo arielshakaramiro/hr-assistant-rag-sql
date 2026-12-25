@@ -32,8 +32,14 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5:7b"
     llm_temperature: float = 0.0
 
-    # Embeddings: local sentence-transformers (no API, nothing leaves).
-    embed_model: str = "BAAI/bge-small-en-v1.5"
+    # Embeddings: an OpenAI-compatible /v1/embeddings endpoint (ADR-8). Hosted by default so the
+    # production image carries no torch/sentence-transformers (keeps it inside a 512 MB host).
+    # A local Ollama embedding model (e.g. nomic-embed-text) works too — same protocol.
+    # embed_dim MUST match the model's output dimension; changing it needs a migration + re-ingest.
+    embed_base_url: str = "http://localhost:11434/v1"
+    embed_api_key: str = "ollama"
+    embed_model: str = "nomic-embed-text"
+    embed_dim: int = 768
 
     # Spend / abuse controls.
     daily_query_cap: int = 500  # a cap of 0 is the stop switch

@@ -16,7 +16,8 @@ dependencies = [
     "httpx>=0.27",
     "sqlglot>=25.0",
     "python-multipart>=0.0.12",
-    "sentence-transformers>=3.0",
+    # Embeddings are called over HTTP (app.rag.embedder) — no in-process model, so no
+    # torch/sentence-transformers. This keeps the production image small and under a 512 MB host.
 ]
 
 [project.optional-dependencies]
