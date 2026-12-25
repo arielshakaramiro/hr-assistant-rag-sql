@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api, type ChatData, type Sources, type Turn as HistoryTurn } from "./api";
 import { BlurText } from "./fx/BlurText";
+import { Thinking, Trace } from "./fx/Thinking";
 import { useTypewriter } from "./fx/useTypewriter";
 import { Icon } from "./Icon";
 
@@ -9,7 +10,7 @@ interface Turn {
   question: string;
   data?: ChatData;
   error?: boolean;
-  pending?: boolean; // before the meta envelope arrives (typing dots)
+  pending?: boolean; // before the meta envelope arrives (thinking indicator)
   streaming?: boolean; // tokens arriving (answer grows, cursor shown)
   rate?: boolean;
 }
@@ -147,13 +148,7 @@ function Message({
     <div className="msg">
       <div className="bubble user">{turn.question}</div>
       <div className="bubble assistant">
-        {turn.pending && (
-          <span className="typing" role="status" aria-label="Assistant is thinking">
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
+        {turn.pending && <Thinking />}
         {turn.error && (
           <div className="notice error">
             <Icon name="warn" size={18} />
@@ -202,6 +197,8 @@ function Answer({
           <span className="dot" /> {d.confidence} confidence
         </span>
       </div>
+
+      <Trace sources={d.sources} writing={streaming && !blocked} />
 
       {blocked ? (
         <div className="notice blocked">

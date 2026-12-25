@@ -1,0 +1,40 @@
+/* Waiting state: orbiting core, shimmering label, skeleton lines, then the real trace. */
+.bubble.assistant:has(.thinking) { width: min(440px, 100%); }
+.thinking-head { display: flex; align-items: center; gap: 11px; font-size: 13.5px; }
+.orb { position: relative; width: 24px; height: 24px; flex: 0 0 auto; }
+.orb::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--accent) 65%, transparent); animation: breathe 1.6s ease-in-out infinite; }
+.orb i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid transparent;
+  border-top-color: var(--accent); animation: orbit 1.1s linear infinite; }
+.orb i + i { inset: 4px; opacity: 0.55; animation: orbit 1.7s linear infinite reverse; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { transform: scale(0.65); opacity: 0.7; } }
+
+.thinking-label { font-weight: 600; animation: blurin 0.45s var(--ease) backwards, sheen 1.8s linear infinite;
+  background: linear-gradient(100deg, var(--text-muted) 35%, var(--text) 50%, var(--text-muted) 65%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes sheen { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.thinking-time { margin-left: auto; font: 11.5px var(--mono); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.skeleton { display: grid; gap: 8px; margin-top: 13px; }
+.skeleton i { height: 8px; border-radius: 6px; animation: sheen 1.5s linear infinite;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 10%, transparent) 35%,
+    color-mix(in srgb, var(--accent) 38%, transparent) 50%, color-mix(in srgb, var(--accent) 10%, transparent) 65%) 0 0 / 250% 100%; }
+.skeleton i:nth-child(2) { width: 84%; animation-delay: 0.15s; }
+.skeleton i:nth-child(3) { width: 58%; animation-delay: 0.3s; }
+
+.steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; padding: 0;
+  font: 11.5px var(--mono); color: var(--text-muted); }
+.steps li { display: inline-flex; align-items: center; gap: 6px; animation: blurin 0.5s var(--ease) backwards; }
+.steps li:nth-child(2) { animation-delay: 0.15s; }
+.steps li:nth-child(3) { animation-delay: 0.3s; }
+.steps svg { color: var(--accent); }
+
+/* the composer edge glows while a question is in flight */
+.composer-inner:has(.send:disabled) { border-color: var(--accent);
+  animation: working 1.4s ease-in-out infinite; }
+@keyframes working { 50% { box-shadow: 0 0 0 4px var(--glow), 0 0 28px color-mix(in srgb, var(--accent) 40%, transparent); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-label { background: none; color: var(--text); }
+}
