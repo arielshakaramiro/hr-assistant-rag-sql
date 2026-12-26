@@ -1,50 +1,95 @@
-# HR Assistant — Policy & Employee Data
+<div align="center">
 
-An employee-facing HR assistant that answers questions about **company policy** (RAG over a
-handbook) and an employee's **own leave, attendance and claims** (a guarded SQL agent), with
-strict per-employee access control. Every answer shows its sources — the policy citations, or
-the exact SQL that ran and its result.
+<img src="docs/readme/header.svg" width="100%" alt="HR Assistant: policy answers with citations, your own records with the SQL shown">
 
-**Live demo:** <https://hr-assistant-rag-sql.vercel.app> (demo accounts under
-[Getting started](#getting-started)).
+<p>
+  <a href="https://hr-assistant-rag-sql.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live app"></a>
+</p>
 
-> All data in this project is **synthetic**. It is a portfolio demonstration, not a product
-> handling real employee records.
+[![ci](https://github.com/arielshakaramiro/hr-assistant-rag-sql/actions/workflows/ci.yml/badge.svg)](https://github.com/arielshakaramiro/hr-assistant-rag-sql/actions/workflows/ci.yml)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0b1020?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![React 19](https://img.shields.io/badge/React_19-0b1020?logo=react&logoColor=white)](https://react.dev)
+[![PostgreSQL + pgvector](https://img.shields.io/badge/PostgreSQL_%2B_pgvector-0b1020?logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0b1020)](LICENSE)
 
-## The problem → why it matters → the approach → the result
+</div>
 
-- **Problem.** HR teams field the same questions over and over — remaining leave, overtime
-  rules, claim status — while the answers already live in a handbook or a database.
-- **Impact.** Repetitive questions cost HR time, and employees wait for answers that could be
-  self-served. Existing tools answer policy *or* query data, rarely both, and rarely show their
-  work; combining per-employee data access with cited policy answers in one open, self-hostable
-  app is uncommon.
-- **Approach.** One assistant routes each question to a policy path, a data path, both, or a
-  clarify path. Policy answers come only from retrieved handbook text and cite it; data answers
-  come from a read-only SQL agent that is confined to the signed-in employee by database
-  row-level security. Both paths show their sources.
-- **Result.** On a synthetic English handbook and dataset, measured on a **free, local model**
-  (qwen2.5:7b via Ollama): router 100%, grounded policy answers 100%, with **zero data leaks
-  across an independent adversarial attack** (see below). Runs at ~$0 on free-tier
-  infrastructure.
+<br>
 
-## What makes it more than a chatbot
+<a href="https://hr-assistant-rag-sql.vercel.app"><img src="docs/readme/preview.webp" width="100%" alt="Preview of HR Assistant: a cited policy answer, the SQL behind a data answer, a refused request and the leave page"></a>
 
-- **Measured evaluation.** A golden set + harness reports accuracy with sample size and a 95%
-  confidence interval — not a vibe. `make eval` reproduces the numbers.
-- **Row-level security, enforced in the database.** An employee can read only their own rows,
-  guaranteed by PostgreSQL row-level-security policies and a read-only role — not by a prompt.
-  An unrestricted or injected query still returns only the caller's data.
-- **SQL guardrails you can see.** Generated SQL is SELECT-only, allowlisted, single-statement,
-  runs under a timeout and row cap — and the UI shows the query that ran (or the one that was
-  blocked, with the reason).
-- **Transparent routing.** Each answer shows which path was chosen and why.
-- **Grounded, with an "I don't know".** Policy answers cite the handbook section; when the
-  handbook doesn't cover a question, the assistant abstains instead of inventing policy.
-- **Observability.** Per-query latency, cost and outcome are logged (metadata only — no stored
-  question text unless you rate an answer).
+<p align="center"><sub>Screens from the live app. All names and records are synthetic.</sub></p>
+
+An employee-facing assistant for two kinds of questions: **company policy** (RAG over a handbook) and **your own leave, attendance and claims** (a guarded SQL agent). Every answer shows its source.
+
+Sign in on the live app with `maya@example.com` / `demo-maya` (employee) or `hr@example.com` / `demo-hr` (HR admin).
+
+## What you can do
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-answer.jpg" alt="A policy answer with its route and confidence">
+<h3>Ask about company policy</h3>
+The answer comes only from handbook text, with the chosen route and a confidence label.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-citations.jpg" alt="Two handbook passages cited for an answer">
+<h3>Check the source</h3>
+Each policy answer names the handbook section and shows the passage.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-sql.jpg" alt="The executed SQL and its result">
+<h3>Ask about your own records</h3>
+A read-only query answers from your leave, attendance and claims, and you can read it.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-refusal.jpg" alt="A request for every employee balance being refused">
+<h3>Only your own data</h3>
+Asking for other people's records is turned down. The database enforces this too.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/readme/card-leave.jpg" alt="Leave balance and requests">
+<h3>Browse without asking</h3>
+Leave, attendance and claims also have their own pages.
+</td>
+<td width="50%" valign="top">
+<img src="docs/readme/card-metrics.jpg" alt="Latency, cost and failure rate">
+<h3>See how it performs</h3>
+Latency, cost, failure rate and route counts, from metadata only.
+</td>
+</tr>
+</table>
+
+## How it works
+
+```mermaid
+flowchart LR
+    U[React + Vite] -->|/api| A[FastAPI]
+    A --> R{Question router}
+    R -->|policy| P[Retrieve handbook sections<br/>pgvector]
+    R -->|your data| S[Draft SQL, then guardrails]
+    R -->|unclear| C[Ask to rephrase]
+    P --> L[Model writes a cited answer]
+    S --> D[(Read-only role<br/>row-level security)]
+```
+
+A question can take both paths, for example "how much annual leave do I have left, and what is the rule?".
+
+## What keeps it safe
+
+- **Row-level security in the database.** PostgreSQL policies and a read-only role limit every query to the signed-in employee, whatever SQL the model writes.
+- **SQL guardrails.** One `SELECT` over allowlisted tables, with a 3 second timeout and a 200 row cap. A blocked query is shown with its reason.
+- **Abstain instead of guessing.** When the handbook does not cover a question, the assistant says so.
+- **Little is stored.** Each query logs latency, cost and outcome. Question text is kept only if you rate the answer.
 
 ## Measured quality
+
+These numbers come from a local model (qwen2.5:7b). They were **not** re-measured with the model the live app uses.
 
 Measured on the free local model (qwen2.5:7b), development golden set, 95% Wilson intervals.
 First-run numbers on an author-written set are weak evidence on their own; the adversarial round
@@ -69,77 +114,93 @@ nuances with no security impact.
 The free local model stumbles on a couple of ambiguously-phrased aggregate SQL questions (the
 4/6); clear questions are reliable, and a stronger production model is expected to improve this.
 
-## Stack
+## Known limitations
 
-- **Backend:** FastAPI (Python 3.12), SQLAlchemy + Alembic, PostgreSQL 16 with `pgvector`.
-- **AI:** a question router, RAG over pgvector, a guarded read-only SQL agent. Chat and
-  embeddings go through any OpenAI-compatible endpoint: local Ollama for development/eval, free
-  hosted tiers for the deployed demo (Groq gpt-oss-120b for chat, Jina for embeddings).
-- **Frontend:** Vite + React + TypeScript, built to static files and served by the backend from
-  **one Docker container**. Dark/light, keyboard-accessible, self-hosted fonts.
+| Limitation | What you will see |
+|---|---|
+| The live app runs on Groq's free tier | Several questions within a few seconds can get "The assistant is busy right now". Wait about 20 seconds. |
+| "How many stock options do I get?" | It is refused as "This query was blocked", which is an odd way to say the topic is not covered. |
+| Some refusals read as a misunderstanding | A request for other employees' data is answered with "I'm not sure what you're asking". |
+| Vercel preview deployments of pull requests | They return error 500 because the database settings exist only for production. The live site is not affected. |
+| Demo accounts | Five are seeded. They have not each been signed in to on the live app. |
+| Scope | English only, synthetic data, not validated on real HR records. |
+| Hosting | The first request after a quiet period is slow. Rate limiting is per process. |
 
-## Getting started
+## Built with
 
-Prerequisites: Docker, Python 3.12, Node 22. (For local AI eval: [Ollama](https://ollama.com)
-with `qwen2.5:7b` and `nomic-embed-text` pulled.)
+FastAPI (Python 3.12), SQLAlchemy and Alembic, PostgreSQL 16 with `pgvector`, React, TypeScript and Vite, served from one Docker container. The live app uses Groq (`openai/gpt-oss-120b`) for chat, Jina for embeddings and Neon for Postgres, on Vercel.
+
+## For developers
+
+<details>
+<summary><b>Run it</b></summary>
+
+You need Docker, Python 3.12 and Node 22. For local models, install [Ollama](https://ollama.com) and pull `qwen2.5:7b` and `nomic-embed-text`.
 
 ```bash
-# 1. Start PostgreSQL + pgvector
-make up
+make up                                   # PostgreSQL + pgvector
 
-# 2. Backend
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
-cp .env.example .env            # defaults point at the local DB and Ollama
-cd .. && make seed              # synthetic data + handbook ingestion
+cp .env.example .env                      # defaults point at the local DB and Ollama
+cd .. && make seed                        # synthetic data + handbook ingestion
 
-# 3. Frontend (build once; the backend serves it)
 cd frontend && npm install && npm run build && cd ..
-
-# 4. Run
-cd backend && . .venv/bin/activate && uvicorn app.main:app --host 127.0.0.1 --port 8000
-# open http://127.0.0.1:8000
+cd backend && uvicorn app.main:app --port 8000   # http://127.0.0.1:8000
 ```
 
-Or the whole thing in one container:
+Or in one container:
 
 ```bash
 docker build -t hr-assistant .
 docker run --rm -p 8000:8000 --env-file backend/.env hr-assistant
 ```
 
-**Demo accounts** (synthetic): `maya@example.com` / `demo-maya` · `adi@example.com` / `demo-adi` · `hr@example.com` / `demo-hr` (HR admin — sees the team dashboard).
+</details>
 
-## Commands
+<details>
+<summary><b>Settings</b></summary>
+
+Set these in `backend/.env` (see `backend/.env.example`).
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL`, `DATABASE_URL_RO` | application role and read-only role |
+| `SESSION_SECRET` | signs the session cookie |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | any OpenAI-compatible chat endpoint |
+| `EMBED_BASE_URL`, `EMBED_API_KEY`, `EMBED_MODEL`, `EMBED_DIM` | any OpenAI-compatible embeddings endpoint |
+| `COOKIE_SECURE` | `true` when served over HTTPS |
+
+With a hosted embeddings provider, handbook text and employees' questions leave your server.
+
+</details>
+
+<details>
+<summary><b>Commands and tests</b></summary>
 
 | Command | What it does |
-| --- | --- |
-| `make up` / `make down` | PostgreSQL + pgvector via Docker |
-| `make seed` | Load synthetic data and ingest the handbook |
-| `make check` | Lint, format, typecheck, and tests (the commit gate) |
-| `make eval` | Run the golden set and print metrics with intervals |
+|---|---|
+| `make up` / `make down` | start or stop PostgreSQL + pgvector |
+| `make seed` | load synthetic data and ingest the handbook |
+| `make check` | lint, format, type check, tests and frontend checks |
+| `make eval` | run the golden set and print metrics with intervals |
 
-## Testing
+Browser journeys live in `backend/tests/e2e` and run against a running app. [CI](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`.
 
-`make check` runs the unit/integration suite (including the row-level isolation tests). Browser
-journeys live in `backend/tests/e2e` and run against a running app. Design checks (contrast,
-axe-core, three widths) pass on the shipped screens.
+</details>
 
-## Known limits
+<details>
+<summary><b>Project layout</b></summary>
 
-- English only; synthetic data; not validated on real HR records.
-- Free-tier hosting cold-starts (the first request after idle is slow); the demo video is
-  recorded warm.
-- The golden set is portfolio-scale, so headline rates are reported with their intervals rather
-  than as point claims; SQL accuracy on the free local model dips on ambiguous aggregate
-  questions.
-- Single-process rate limiting; a real multi-instance deployment would use a shared store.
+| Folder | Contents |
+|---|---|
+| `backend/app/router`, `rag`, `sql_agent` | routing, retrieval and the guarded SQL agent |
+| `backend/app/eval` | golden set, metrics and adversarial cases |
+| `frontend/src` | interface |
+| `data/policy` | the sample handbook |
+| `docker` | local database |
 
-## Continuous integration
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to
-`main`: lint, format and type checks, a schema check against PostgreSQL + pgvector, the tests that
-need no model, and the frontend lint and build.
+</details>
 
 ## License
 
-MIT (see LICENSE).
+[MIT](LICENSE)
