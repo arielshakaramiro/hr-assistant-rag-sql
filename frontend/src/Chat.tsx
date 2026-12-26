@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
 import { api, type ChatData, type Sources, type Turn as HistoryTurn } from "./api";
+import { BlurText } from "./fx/BlurText";
+import { Thinking, Trace } from "./fx/Thinking";
+import { useTypewriter } from "./fx/useTypewriter";
 import { Icon } from "./Icon";
 
 interface Turn {
@@ -7,16 +10,16 @@ interface Turn {
   question: string;
   data?: ChatData;
   error?: boolean;
-  pending?: boolean; // before the meta envelope arrives (typing dots)
+  pending?: boolean; // before the meta envelope arrives (thinking indicator)
   streaming?: boolean; // tokens arriving (answer grows, cursor shown)
   rate?: boolean;
 }
 
 const CHIPS = [
-  { icon: "leave", text: "How many annual leave days do I have left?" },
-  { icon: "clock", text: "What is the overtime policy?" },
-  { icon: "claim", text: "What is the status of my latest claim?" },
-  { icon: "clock", text: "Was I late last month?" },
+  { icon: "leave", label: "Leave", text: "How many annual leave days do I have left?" },
+  { icon: "doc", label: "Policy", text: "What is the overtime policy?" },
+  { icon: "claim", label: "Claims", text: "What is the status of my latest claim?" },
+  { icon: "clock", label: "Attendance", text: "Was I late last month?" },
 ] as const;
 
 export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void }) {
@@ -24,6 +27,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
+  const hint = useTypewriter(CHIPS.map((c) => c.text));
 
   async function ask(question: string) {
     const q = question.trim();
@@ -61,9 +65,14 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
   return (
     <>
       <main className="view scroll" aria-label="Ask assistant">
-        <div className="thread">
+        <div className={`thread${turns.length === 0 ? " empty" : ""}`}>
         <div className="hero-head">
-          <h2>Ask about policy or your own records</h2>
+          <p className="eyebrow">
+            <span className="pulse" /> Policy search and records query
+          </p>
+          <h2>
+            <BlurText text="Ask about policy or your own records" accent={3} delay={0.1} />
+          </h2>
           <p>
             Leave, attendance, claims, and company policy — answered with sources. You only ever
             see your own data. <span className="sample-tag">sample demo data</span>
@@ -71,7 +80,13 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
           <div className="chips" role="group" aria-label="Suggested questions">
             {CHIPS.map((c) => (
               <button className="chip" type="button" key={c.text} onClick={() => ask(c.text)}>
-                <Icon name={c.icon} size={14} /> {c.text}
+                <span className="tile">
+                  <Icon name={c.icon} size={16} />
+                </span>
+                <span>
+                  <small>{c.label}</small>
+                  {c.text}
+                </span>
               </button>
             ))}
           </div>
@@ -98,7 +113,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
                 ask(input);
               }
             }}
-            placeholder="Ask about your leave, attendance, claims, or company policy…"
+            placeholder={hint}
           />
           <button className="send" type="button" onClick={() => ask(input)} disabled={busy}>
             Send <Icon name="send" size={16} />
@@ -133,13 +148,7 @@ function Message({
     <div className="msg">
       <div className="bubble user">{turn.question}</div>
       <div className="bubble assistant">
-        {turn.pending && (
-          <span className="typing" role="status" aria-label="Assistant is thinking">
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
+        {turn.pending && <Thinking />}
         {turn.error && (
           <div className="notice error">
             <Icon name="warn" size={18} />
@@ -188,6 +197,8 @@ function Answer({
           <span className="dot" /> {d.confidence} confidence
         </span>
       </div>
+
+      <Trace sources={d.sources} writing={streaming && !blocked} />
 
       {blocked ? (
         <div className="notice blocked">
