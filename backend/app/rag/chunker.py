@@ -49,6 +49,8 @@ def chunk_markdown(doc_title: str, markdown: str, max_chars: int = 900) -> list[
             flush()
             section = m.group(2).strip()
             continue
+        if m:
+            continue  # a chapter heading must not trail the previous section's text
         buf.append(line)
     flush()
     return chunks
