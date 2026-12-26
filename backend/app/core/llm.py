@@ -8,6 +8,7 @@ chosen entirely by env (LLM_BASE_URL / LLM_API_KEY / LLM_MODEL), so swapping is 
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 
 import httpx
@@ -15,6 +16,8 @@ import httpx
 from app.core.config import settings
 
 _REASONING_HEADROOM = 1024
+
+logger = logging.getLogger("hr.llm")
 
 
 class LLMError(RuntimeError):
@@ -61,6 +64,7 @@ def chat(
         resp = httpx.post(url, json=payload, headers=headers, timeout=timeout)
         resp.raise_for_status()
     except httpx.HTTPError as exc:  # network error, 4xx/5xx, timeout
+        logger.warning("model call failed: %s", exc)
         raise LLMError(str(exc)) from exc
     data = resp.json()
     try:
@@ -102,4 +106,5 @@ def chat_stream(
                 if delta:
                     yield delta
     except httpx.HTTPError as exc:  # network error, 4xx/5xx, timeout
+        logger.warning("model stream failed: %s", exc)
         raise LLMError(str(exc)) from exc

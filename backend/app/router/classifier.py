@@ -31,6 +31,7 @@ Reply with ONLY a JSON object: {"route": "POLICY|DATA|BOTH|CLARIFY", "reason": "
 class RouteDecision(BaseModel):
     route: Route
     reason: str
+    unavailable: bool = False  # the model call failed, so the question was never routed
 
     @field_validator("reason")
     @classmethod
@@ -51,7 +52,7 @@ def classify(question: str) -> RouteDecision:
             max_tokens=80,
         )
     except LLMError:
-        return RouteDecision(route=Route.CLARIFY, reason="router unavailable")
+        return RouteDecision(route=Route.CLARIFY, reason="service busy", unavailable=True)
     return _parse(raw)
 
 

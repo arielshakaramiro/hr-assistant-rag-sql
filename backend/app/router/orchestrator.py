@@ -25,6 +25,9 @@ CLARIFY_MESSAGE = (
     "company policy or about your own leave, attendance, and claims."
 )
 
+# A failed model call is not the user's fault, so it must not read as a misunderstanding or a block.
+BUSY_MESSAGE = "The assistant is busy right now. Please try again in a few seconds."
+
 # B1 (explained balances): on a BOTH question about the annual-leave balance, replace the terse
 # SQL answer with a sentence that shows the derivation (remaining = entitlement − used), so the
 # handbook rule and the employee's own numbers read as one explanation. Deterministic: computed
@@ -70,6 +73,8 @@ def _policy_part(db: Session, question: str) -> tuple[str, dict[str, Any], Confi
 
 def _data_part(employee_id: int, question: str) -> tuple[str, dict[str, Any], Confidence, Outcome]:
     sa = answer_data_question(employee_id, question)
+    if sa.unavailable:
+        return BUSY_MESSAGE, {}, Confidence.LOW, Outcome.ERROR
     if sa.blocked is not None:
         blocked_sources: dict[str, Any] = {
             "sql": sa.sql,
@@ -98,9 +103,9 @@ def answer(
         return ChatResponse(
             route=route.value,
             route_reason=decision.reason,
-            answer=CLARIFY_MESSAGE,
+            answer=BUSY_MESSAGE if decision.unavailable else CLARIFY_MESSAGE,
             confidence=Confidence.LOW.value,
-            outcome=Outcome.ABSTAINED.value,
+            outcome=(Outcome.ERROR if decision.unavailable else Outcome.ABSTAINED).value,
         )
 
     if route is Route.POLICY:
@@ -163,10 +168,10 @@ def answer_stream(
     route = decision.route
 
     if route is Route.CLARIFY:
-        meta = StreamMeta(
-            route.value, decision.reason, Confidence.LOW.value, Outcome.ABSTAINED.value
-        )
-        return StreamHandle(meta, iter([CLARIFY_MESSAGE]), lambda: Outcome.ABSTAINED.value)
+        message = BUSY_MESSAGE if decision.unavailable else CLARIFY_MESSAGE
+        failed = Outcome.ERROR if decision.unavailable else Outcome.ABSTAINED
+        meta = StreamMeta(route.value, decision.reason, Confidence.LOW.value, failed.value)
+        return StreamHandle(meta, iter([message]), lambda: failed.value)
 
     if route is Route.DATA:
         ans, sources, conf, outcome = _data_part(employee_id, question)

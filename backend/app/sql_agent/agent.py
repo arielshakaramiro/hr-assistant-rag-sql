@@ -40,6 +40,7 @@ class SqlAnswer:
     rows: list[dict] = field(default_factory=list)
     blocked: Blocked | None = None
     confidence: Confidence = Confidence.HIGH
+    unavailable: bool = False  # the model call failed; nothing was drafted or blocked
 
 
 def _generate_sql(question: str) -> str:
@@ -60,11 +61,7 @@ def answer_data_question(employee_id: int, question: str) -> SqlAnswer:
     try:
         sql = _generate_sql(question)
     except LLMError:
-        return SqlAnswer(
-            sql="",
-            blocked=Blocked(ReasonCode.PARSE_ERROR, "Model unavailable."),
-            confidence=Confidence.LOW,
-        )
+        return SqlAnswer(sql="", confidence=Confidence.LOW, unavailable=True)
 
     blocked = validate(sql)
     if blocked is not None:
