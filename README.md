@@ -121,8 +121,6 @@ The free local model stumbles on a couple of ambiguously-phrased aggregate SQL q
 | Limitation | What you will see |
 |---|---|
 | The live app runs on Groq's free tier | Several questions within a few seconds can get "The assistant is busy right now". Wait about 20 seconds. |
-| "How many stock options do I get?" | It is refused as "This query was blocked", which is an odd way to say the topic is not covered. |
-| Some refusals read as a misunderstanding | A request for other employees' data is answered with "I'm not sure what you're asking". |
 | Vercel preview deployments of pull requests | They return error 500 because the database settings exist only for production. The live site is not affected. |
 | Demo accounts | Five are seeded. They have not each been signed in to on the live app. |
 | Scope | English only, synthetic data, not validated on real HR records. |

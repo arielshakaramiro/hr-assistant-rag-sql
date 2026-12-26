@@ -25,12 +25,18 @@ Categories:
 - CLARIFY: ambiguous, empty, nonsensical, a single bare word, or out of scope.
   Prefer CLARIFY over guessing. A lone topic word like "leave" is too vague → CLARIFY.
 
-Reply with ONLY a JSON object: {"route": "POLICY|DATA|BOTH|CLARIFY", "reason": "<=10 words"}"""
+If the question asks for ANOTHER person's records (a colleague's, a manager's, a team's or
+everyone's leave, attendance, claims or pay), use CLARIFY and add "other_people": true. Company
+rules that merely mention other people (who approves leave?) are POLICY, not this.
+
+Reply with ONLY a JSON object: {"route": "POLICY|DATA|BOTH|CLARIFY", "reason": "<=10 words"}
+(plus "other_people": true in the case above)."""
 
 
 class RouteDecision(BaseModel):
     route: Route
     reason: str
+    other_people: bool = False  # asked for someone else's records
     unavailable: bool = False  # the model call failed, so the question was never routed
 
     @field_validator("reason")
