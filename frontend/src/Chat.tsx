@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { api, type ChatData, type Sources, type Turn as HistoryTurn } from "./api";
 import { BlurText } from "./fx/BlurText";
 import { Thinking, Trace } from "./fx/Thinking";
+import { useFollowAnswer } from "./fx/useFollowAnswer";
 import { useTypewriter } from "./fx/useTypewriter";
 import { Icon } from "./Icon";
 
@@ -28,6 +29,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
   const [busy, setBusy] = useState(false);
   const nextId = useRef(1);
   const hint = useTypewriter(CHIPS.map((c) => c.text));
+  const { threadRef, follow } = useFollowAnswer();
 
   async function ask(question: string) {
     const q = question.trim();
@@ -41,6 +43,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
       .map((t) => ({ question: t.question, answer: t.data.answer }));
     setInput("");
     setBusy(true);
+    follow();
     setTurns((t) => [...t, { id, question: q, pending: true }]);
     const patch = (fn: (x: Turn) => Turn) =>
       setTurns((t) => t.map((x) => (x.id === id ? fn(x) : x)));
@@ -65,7 +68,7 @@ export function Chat({ onOpenSources }: { onOpenSources: (s: Sources) => void })
   return (
     <>
       <main className="view scroll" aria-label="Ask assistant">
-        <div className={`thread${turns.length === 0 ? " empty" : ""}`}>
+        <div ref={threadRef} className={`thread${turns.length === 0 ? " empty" : ""}`}>
         <div className="hero-head">
           <p className="eyebrow">
             <span className="pulse" /> Policy search and records query
