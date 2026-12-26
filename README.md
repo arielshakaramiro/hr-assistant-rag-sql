@@ -3,7 +3,7 @@
 <img src="docs/readme/header.svg" width="100%" alt="HR Assistant: policy answers with citations, your own records with the SQL shown">
 
 <p>
-  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/hr-assistant-rag-sql@793278101f77c17ca7ccca3813fed8a9a88c8b23/docs/demo/hr-assistant-demo.mp4"><img src="docs/demo/button-demo.svg" height="48" alt="Watch the demo (0:46)"></a>
+  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/hr-assistant-rag-sql@83ba20aa1d2aa1788393cb40943f4e7e603c190c/docs/demo/hr-assistant-demo.mp4"><img src="docs/demo/button-demo.svg" height="48" alt="Watch the demo (0:46)"></a>
   &nbsp;
   <a href="https://hr-assistant-rag-sql.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live app"></a>
 </p>
@@ -18,7 +18,7 @@
 
 <br>
 
-<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/hr-assistant-rag-sql@793278101f77c17ca7ccca3813fed8a9a88c8b23/docs/demo/hr-assistant-demo.mp4"><img src="docs/demo/demo-loop.webp" width="100%" alt="Silent preview of the demo video: a cited policy answer, the SQL behind a data answer, a refused request and the leave page"></a>
+<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/hr-assistant-rag-sql@83ba20aa1d2aa1788393cb40943f4e7e603c190c/docs/demo/hr-assistant-demo.mp4"><img src="docs/demo/demo-loop.webp" width="100%" alt="Silent preview of the demo video: a cited policy answer, the SQL behind a data answer, a refused request and the leave page"></a>
 
 <p align="center"><sub>Silent preview. Click it, or the demo button, to watch with sound. The video shows the app's interface with sample answers; all names and records are synthetic.</sub></p>
 
