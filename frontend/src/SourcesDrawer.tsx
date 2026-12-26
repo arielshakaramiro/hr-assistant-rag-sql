@@ -2,6 +2,15 @@ import { useEffect } from "react";
 import { type Sources } from "./api";
 import { Icon } from "./Icon";
 
+// A chunk starts with its section title and may trail the next chapter heading; show the body only.
+function excerpt(text: string): string {
+  return text
+    .split("\n")
+    .slice(1)
+    .filter((line) => line.trim() && !line.startsWith("#"))
+    .join(" ");
+}
+
 export function SourcesDrawer({ sources, onClose }: { sources: Sources | null; onClose: () => void }) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -70,7 +79,7 @@ export function SourcesDrawer({ sources, onClose }: { sources: Sources | null; o
                   <span className="where">
                     <Icon name="doc" size={12} /> {c.doc_title} · {c.section}
                   </span>
-                  {c.text.split("\n").slice(-1)[0]}
+                  {excerpt(c.text)}
                 </div>
               ))}
             </>
