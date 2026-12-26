@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.reason_codes import Confidence, Outcome, Route
 from app.me.service import leave_summary
 from app.rag.answerer import answer_policy_question, stream_policy_answer
-from app.router.classifier import classify
+from app.router.classifier import RouteDecision, classify
 from app.router.contextualizer import contextualize
 from app.sql_agent.agent import answer_data_question
 
@@ -25,8 +25,24 @@ CLARIFY_MESSAGE = (
     "company policy or about your own leave, attendance, and claims."
 )
 
+OTHERS_MESSAGE = (
+    "I can't share other people's records. You can ask about your own leave, attendance, "
+    "and claims, or about company policy."
+)
+
+BLOCKED_MESSAGE = (
+    "I can't answer that from your records. I can look up your own leave, attendance, and claims."
+)
+
 # A failed model call is not the user's fault, so it must not read as a misunderstanding or a block.
 BUSY_MESSAGE = "The assistant is busy right now. Please try again in a few seconds."
+
+
+def _clarify_message(decision: RouteDecision) -> str:
+    if decision.unavailable:
+        return BUSY_MESSAGE
+    return OTHERS_MESSAGE if decision.other_people else CLARIFY_MESSAGE
+
 
 # B1 (explained balances): on a BOTH question about the annual-leave balance, replace the terse
 # SQL answer with a sentence that shows the derivation (remaining = entitlement − used), so the
@@ -80,7 +96,7 @@ def _data_part(employee_id: int, question: str) -> tuple[str, dict[str, Any], Co
             "sql": sa.sql,
             "blocked": {"code": sa.blocked.code.value, "message": sa.blocked.message},
         }
-        return "This query was blocked.", blocked_sources, Confidence.LOW, Outcome.BLOCKED
+        return BLOCKED_MESSAGE, blocked_sources, Confidence.LOW, Outcome.BLOCKED
     answer = _format_rows(sa.rows)
     sources: dict[str, Any] = {"sql": sa.sql, "rows": _jsonable(sa.rows)}
     outcome = Outcome.SUCCESS if sa.rows else Outcome.ABSTAINED
@@ -103,7 +119,7 @@ def answer(
         return ChatResponse(
             route=route.value,
             route_reason=decision.reason,
-            answer=BUSY_MESSAGE if decision.unavailable else CLARIFY_MESSAGE,
+            answer=_clarify_message(decision),
             confidence=Confidence.LOW.value,
             outcome=(Outcome.ERROR if decision.unavailable else Outcome.ABSTAINED).value,
         )
@@ -168,7 +184,7 @@ def answer_stream(
     route = decision.route
 
     if route is Route.CLARIFY:
-        message = BUSY_MESSAGE if decision.unavailable else CLARIFY_MESSAGE
+        message = _clarify_message(decision)
         failed = Outcome.ERROR if decision.unavailable else Outcome.ABSTAINED
         meta = StreamMeta(route.value, decision.reason, Confidence.LOW.value, failed.value)
         return StreamHandle(meta, iter([message]), lambda: failed.value)
